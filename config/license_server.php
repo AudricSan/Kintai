@@ -46,6 +46,8 @@ $publicKeyB64 = $envOr('LICENSE_SERVER_PUBLIC_KEY_B64', $official['public_key_b6
 return [
     'base_url'             => rtrim($envOr('LICENSE_SERVER_URL', $official['url']), '/'),
     'api_key'              => $envOr('LICENSE_SERVER_API_KEY', $official['api_key']),
+    // LICENSE_BYPASS=true : lève toutes les limites du plan gratuit sans clé de licence (développement, démonstration).
+    'bypass'               => filter_var(env('LICENSE_BYPASS', false), FILTER_VALIDATE_BOOLEAN),
     'check_interval_hours' => (int) env('LICENSE_SERVER_CHECK_INTERVAL_HOURS', 24),
     'grace_period_days'    => (int) env('LICENSE_SERVER_GRACE_PERIOD_DAYS', 14),
     'public_key_pem'       => $publicKeyB64 !== '' ? (base64_decode($publicKeyB64, true) ?: null) : null,
