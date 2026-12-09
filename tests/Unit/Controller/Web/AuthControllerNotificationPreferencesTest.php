@@ -159,6 +159,17 @@ final class AuthControllerNotificationPreferencesTest extends TestCase
         );
     }
 
+    public function testToastsFlagIsSavedAndUncheckedTurnsThemOff(): void
+    {
+        $_POST = ['toasts_enabled' => '1'];
+        $this->controller->saveNotificationPreferences(new Request());
+        $this->assertSame(1, $this->usersById[9]['notif_toasts']);
+
+        $_POST = [];
+        $this->controller->saveNotificationPreferences(new Request());
+        $this->assertSame(0, $this->usersById[9]['notif_toasts']);
+    }
+
     public function testEverythingUncheckedTurnsExternalChannelsOffAndQuietHoursOff(): void
     {
         $_POST = ['quiet_start' => '22:00', 'quiet_end' => '07:00'];

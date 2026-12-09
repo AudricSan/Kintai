@@ -13,6 +13,7 @@ All notable changes to Kintai are documented here.
 - New `lint` job on every pull request: PHP and JavaScript syntax of the whole repository, JSON files (languages, `composer.json`, contract snapshot), `composer validate` and `composer audit`, and static analysis with PHPStan (level 0, `phpstan.neon`). The `crawl-smoke` job is removed: `crawl-bundles-smoke` runs the same crawl with the bundles installed.
 
 ### Added
+- Profile › Notifications: each user can **turn off the notification pop-ups** (toasts shown at app launch and as notifications arrive). The bell keeps receiving every notification; only the pop-ups disappear. Stored per user in `users.notif_toasts` (on by default, new migration).
 - Licensing: `LICENSE_BYPASS=true` in `.env` lifts the free-plan limits (stores, employees, active bundles) without a license key or any network call, for development and demos. Off by default.
 - Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
 
