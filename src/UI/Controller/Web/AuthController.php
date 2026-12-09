@@ -323,6 +323,7 @@ final class AuthController
             // Onglet Notifications : grille type × canal et heures silencieuses.
             'notif_grid'           => $tab === 'notifications' ? ($this->notifPrefs?->grid($userId) ?? []) : [],
             'quiet_hours'          => $tab === 'notifications' ? $this->notifPrefs?->quietHours($userId) : null,
+            'toasts_enabled'       => $tab === 'notifications' ? ($this->notifPrefs?->toastsEnabled($userId) ?? true) : true,
             // Colonne E-mail : sans e-mail réglé sur l'instance (ou sans URL publique), le choix ne servirait à rien.
             'email_available'      => $tab === 'notifications' && ($this->notifMailer?->isAvailable() ?? false),
             // Sections des bundles actifs dans « Mes informations » (contrat 1.12), ex. l'annuaire.
@@ -354,6 +355,7 @@ final class AuthController
         if (!$quietOk) {
             return Response::redirect($back . '&error=quiet_hours_invalid');
         }
+        $this->notifPrefs->saveToasts($userId, $request->postFlag('toasts_enabled', 0) === 1);
         // shown[] : les lignes que le formulaire affichait (seules leurs cases sont enregistrées). Absent : tous les types actifs.
         $shown = $request->post('shown') !== null ? $list($request->post('shown')) : null;
         $this->notifPrefs->saveGrid($userId, $list($request->post('push', [])), $list($request->post('email', [])), $shown);

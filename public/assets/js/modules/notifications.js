@@ -22,6 +22,8 @@
     var userId   = meta.dataset.userId || '0';
     var pageLast = parseInt(meta.dataset.lastId || '0', 10) || 0;
     var unread   = parseInt(meta.dataset.unread || '0', 10) || 0;
+    // Pop-ups activés tant que rien n'est réglé ; seule la valeur « 0 » les coupe (la cloche reste alimentée).
+    var toastsOn = meta.dataset.toasts !== '0';
     var STORAGE  = 'kintai-notif-last-id-' + userId;
     var channel  = 'BroadcastChannel' in window ? new BroadcastChannel('kintai-notifications-' + userId) : null;
 
@@ -116,7 +118,7 @@
             var panel = document.getElementById('notif-panel');
             if (panel) panel.innerHTML = state.panel_html;
         }
-        if (withToasts && state.notifications && state.notifications.length) {
+        if (withToasts && toastsOn && state.notifications && state.notifications.length) {
             state.notifications.slice(-MAX_TOASTS).forEach(function (n) {
                 showToast(n.title, n.body, n.link);
             });

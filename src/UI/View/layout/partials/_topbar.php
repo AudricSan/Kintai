@@ -216,6 +216,7 @@ $ico              = fn(string $k): string => '<span class="topbar-nav-group__lin
             data-last-id="<?= (int) ($notifications_last_id ?? 0) ?>"
             data-unread="<?= $_unreadCount ?>"
             data-user-id="<?= (int) ($auth_user['id'] ?? 0) ?>"
+            data-toasts="<?= (int) ($auth_user['notif_toasts'] ?? 1) !== 0 ? '1' : '0' ?>"
             hidden></div>
 
         <div class="user-dropdown" id="user-dropdown">

@@ -655,6 +655,20 @@ ob_start();
 echo Card::make(__('notif_card_prefs'))->body(ob_get_clean())->render();
 
 ob_start();
+?>
+<p class="text-muted mb-sm"><?= __('notif_toasts_intro') ?></p>
+<div class="form-group">
+    <label class="form-toggle">
+        <input type="checkbox" form="<?= $_notifForm ?>" name="toasts_enabled" value="1"
+               class="form-toggle__input" <?= ($toasts_enabled ?? true) ? 'checked' : '' ?>>
+        <span class="form-toggle__track"></span>
+    </label>
+    <span><?= __('notif_toasts_enable') ?></span>
+</div>
+<?php
+echo Card::make(__('notif_card_toasts'))->body(ob_get_clean())->render();
+
+ob_start();
 $_qh = $quiet_hours ?? ['enabled' => false, 'start' => '22:00', 'end' => '07:00'];
 ?>
 <p class="text-muted mb-sm"><?= __('notif_quiet_intro') ?></p>
