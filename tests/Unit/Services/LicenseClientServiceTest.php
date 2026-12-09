@@ -84,6 +84,23 @@ final class LicenseClientServiceTest extends TestCase
     // isPaidPlanActive() — plan gratuit par défaut
     // -------------------------------------------------------------------------
 
+    public function testBypassUnlocksPaidPlanWithoutLicenseKeyNorToken(): void
+    {
+        $service = $this->makeService(['bypass' => true]);
+
+        $this->assertTrue($service->isBypassed());
+        $this->assertTrue($service->isPaidPlanActive());
+        $this->assertNull($service->entitlements(), 'Sans token, les limites valent illimité.');
+    }
+
+    public function testBypassIsOffByDefault(): void
+    {
+        $service = $this->makeService();
+
+        $this->assertFalse($service->isBypassed());
+        $this->assertFalse($service->isPaidPlanActive());
+    }
+
     public function testIsPaidPlanActiveFalseWithoutAnyLicense(): void
     {
         $this->assertFalse($this->makeService()->isPaidPlanActive());

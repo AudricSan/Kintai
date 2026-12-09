@@ -97,6 +97,10 @@ final class LicenseClientService
      */
     public function isPaidPlanActive(): bool
     {
+        if ($this->isBypassed()) {
+            return true;
+        }
+
         $state = $this->state();
         if ($state === null) {
             return false;
@@ -113,6 +117,12 @@ final class LicenseClientService
         }
 
         return false;
+    }
+
+    /** Contournement explicite (LICENSE_BYPASS=true dans .env) : plan payant sans limite, sans clé ni réseau. */
+    public function isBypassed(): bool
+    {
+        return (bool) ($this->config['bypass'] ?? false);
     }
 
     /** Active une clé de licence sur cette instance (POST /activate). */
@@ -240,6 +250,10 @@ final class LicenseClientService
      */
     public function entitlements(): ?array
     {
+        if ($this->isBypassed()) {
+            return null;
+        }
+
         $token = $this->state()['license_token'] ?? null;
         if (!is_string($token) || $token === '') {
             return null;
