@@ -27,5 +27,5 @@ return [
     ['id' => 'notebook',    'bundles' => ['notebook'],                        'icon' => '📒', 'theme' => 'communication'],
     ['id' => 'directory',   'bundles' => ['team-directory'],                  'icon' => '👥', 'theme' => 'communication'],
     ['id' => 'photos',      'bundles' => ['store-photos'],                    'icon' => '📷', 'theme' => 'reports'],
-    ['id' => 'hr',          'bundles' => ['hiring-report', 'resignation-report', 'salary-report'], 'icon' => '🧾', 'theme' => 'hr'],
+    ['id' => 'hr',          'bundles' => ['salary-report'], 'icon' => '🧾', 'theme' => 'hr'],
 ];
