@@ -191,6 +191,24 @@ final class NotificationPreferenceService
         return true;
     }
 
+    /** Les toasts (pop-ups) sont-ils activés pour cet utilisateur ? Activés tant que rien n'est réglé. */
+    public function toastsEnabled(int $userId): bool
+    {
+        $user = $this->users->findById($userId) ?? [];
+        return (int) ($user['notif_toasts'] ?? 1) !== 0;
+    }
+
+    /** Active ou coupe les toasts ; la cloche reste alimentée. */
+    public function saveToasts(int $userId, bool $enabled): void
+    {
+        $user = $this->users->findById($userId);
+        if ($user === null) {
+            return;
+        }
+        $user['notif_toasts'] = $enabled ? 1 : 0;
+        $this->users->save($user);
+    }
+
     /** L'utilisateur est-il dans ses heures silencieuses à cet instant (par défaut : maintenant) ? */
     public function isQuietNow(int $userId, ?\DateTimeInterface $now = null): bool
     {

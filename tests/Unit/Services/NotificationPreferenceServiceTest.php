@@ -230,6 +230,26 @@ final class NotificationPreferenceServiceTest extends TestCase
 
     // --- heures silencieuses --------------------------------------------------------------------------------------
 
+    public function testToastsAreEnabledByDefaultAndCanBeTurnedOff(): void
+    {
+        $this->assertTrue($this->service()->toastsEnabled(7));
+
+        $this->service()->saveToasts(7, false);
+        $this->assertFalse($this->service()->toastsEnabled(7));
+        $this->assertSame(0, $this->usersById[7]['notif_toasts']);
+
+        $this->service()->saveToasts(7, true);
+        $this->assertTrue($this->service()->toastsEnabled(7));
+    }
+
+    public function testToastsOfAnUnknownUserStayEnabledAndNothingIsSaved(): void
+    {
+        $this->service()->saveToasts(99, false);
+
+        $this->assertArrayNotHasKey(99, $this->usersById);
+        $this->assertTrue($this->service()->toastsEnabled(99));
+    }
+
     public function testQuietHoursAreDisabledByDefaultWithSuggestedRange(): void
     {
         $this->assertSame(['enabled' => false, 'start' => '22:00', 'end' => '07:00'], $this->service()->quietHours(7));
