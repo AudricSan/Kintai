@@ -14,9 +14,12 @@ All notable changes to Kintai are documented here.
 
 ### Added
 - Profile › Notifications: each user can **turn off the notification pop-ups** (toasts shown at app launch and as notifications arrive). The bell keeps receiving every notification; only the pop-ups disappear. Stored per user in `users.notif_toasts` (on by default, new migration).
+- Licensing: `LICENSE_BYPASS=true` in `.env` lifts the free-plan limits (stores, employees, active bundles) without a license key or any network call, for development and demos. Off by default.
 - Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
 
 ### Fixed
+- Dependencies: `composer.lock` updated (`web-token/jwt-library` 4.3.1, `spomky-labs/pki-framework`) to clear the security advisories reported by `composer audit`, which made the `lint` job fail.
+- Official bundles: `hiring-report` and `resignation-report` are removed from the official list, the default features and the setup questions — their repositories no longer exist, which made the `crawl-bundles-smoke` and `crawl-forms-smoke` jobs fail on the clone.
 - Dashboard: the **"Shifts of the day" widget** no longer empties itself on automatic refresh when several stores are shown; the store tab the user picked is kept.
 - **Employee import after deleting and re-creating someone**: the import preview and confirmation only consider active members of the store (an anonymised account sharing a name no longer wins, aliases pointing to a deleted or removed member are discarded). A row explicitly assigned to the new employee takes over the identical shift left under the deleted account instead of being skipped as a duplicate; a shift held by another active employee is flagged and kept. Anonymising an account now also removes its store memberships, import aliases and URL slugs in the same transaction (history stays under the tombstone ID), and the shift forms no longer offer deleted accounts.
 - **Planning after login / store switch**: the login redirect now carries the current date and the week view explicitly, and the store selector re-anchors on today so the chosen store opens on its own current week.
