@@ -13,7 +13,7 @@ use Illuminate\Database\Schema\Blueprint;
  * la seconde partie, saisie manuellement, par défaut à 0 comme les autres
  * montants du rapport.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('salary_reports', 'bank_transfer_salary')) {

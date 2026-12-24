@@ -64,7 +64,7 @@ final class ShiftWageCalculator
                 $minutes = $this->overlap($shiftStart, $shiftEnd, $typeStart + 1440, $typeEnd + 1440);
             }
 
-            if ($minutes <= 0) continue;
+            if ($minutes <= 0) { continue; }
 
             $brutTotal += $minutes;
             $breakdown[] = [

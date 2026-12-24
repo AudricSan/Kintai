@@ -22,7 +22,7 @@ use kintai\Core\Database\Migration;
  *
  * Sans effet sous MySQL, qui applique déjà les clés étrangères.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     private const RESTORED_PARENTS = ['users', 'stores'];
     private const MAX_PASSES = 10;
 

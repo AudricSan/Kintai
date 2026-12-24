@@ -17,9 +17,7 @@ final class MascotResolver
 {
     private ?string $picked = null;
 
-    public function __construct(private readonly AppSettingsService $settings)
-    {
-    }
+    public function __construct(private readonly AppSettingsService $settings) {}
 
     public function active(): string
     {

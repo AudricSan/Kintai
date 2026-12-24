@@ -16,7 +16,7 @@ use Illuminate\Database\Schema\Blueprint;
  * Sans effet sur une instance neuve (pas de colonne data). Idempotente et reprenable : chaque étape vérifie
  * son propre état avant d'agir.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $schema = $this->schema();

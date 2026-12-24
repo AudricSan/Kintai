@@ -25,8 +25,7 @@ final class InstalledBundleAutoloader
     public function __construct(
         private readonly InstalledBundleManifestStore $store = new InstalledBundleManifestStore(),
         private readonly ?string $bundlesDir = null,
-    ) {
-    }
+    ) {}
 
     public function register(): void
     {

@@ -28,8 +28,7 @@ final class PlanLimitService
         private readonly StoreRepositoryInterface $stores,
         private readonly UserRepositoryInterface $users,
         private readonly LicenseClientService $license,
-    ) {
-    }
+    ) {}
 
     /**
      * Nombre max de bundles actifs simultanément, ou null si illimité.

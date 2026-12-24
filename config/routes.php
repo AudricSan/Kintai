@@ -22,15 +22,12 @@ use kintai\UI\Controller\Web\PrivacyController;
 use kintai\UI\Controller\Web\PwaController;
 use kintai\UI\Controller\Web\StorageFileController;
 use kintai\UI\Controller\Web\SupportController;
-
 use kintai\UI\Controller\Web\Requests\AdminRequestsController;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftController;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftImportController;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftTypeController;
-
 use kintai\UI\Controller\Web\Staff\AdminStoreController;
 use kintai\UI\Controller\Web\Staff\AdminUserController;
-
 use kintai\UI\Controller\Web\System\ActivityController;
 use kintai\UI\Controller\Web\System\AdminController;
 use kintai\UI\Controller\Web\System\AdminRoleController;
@@ -66,7 +63,6 @@ use kintai\UI\Controller\Api\V1\UserPrefsController as ApiUserPrefsController;
 use kintai\UI\Controller\Api\V1\PushTokenController as ApiPushTokenController;
 use kintai\UI\Controller\Api\V1\NotificationPreferenceController as ApiNotificationPreferenceController;
 use kintai\UI\Controller\Web\NotificationUnsubscribeController;
-
 
 /** @var \kintai\Core\Router $router */
 
@@ -240,7 +236,7 @@ $router->group('/admin', function ($r) {
     $r->get('/users/{id:employee}/edit',           [AdminUserController::class, 'editUser'],            name: 'admin.users.edit', permission: 'employees.view');
     $r->post('/users/{id:employee}/edit',          [AdminUserController::class, 'updateUser'],          name: 'admin.users.update', permission: 'employees.update');
     $r->post('/users/{id:employee}/delete',        [AdminUserController::class, 'deleteUser'],          name: 'admin.users.delete', permission: 'employees.delete');
-    $r->post('/users/{id:employee}/reset-password',[AdminUserController::class, 'resetPassword'],       name: 'admin.users.reset_password', permission: 'employees.update');
+    $r->post('/users/{id:employee}/reset-password', [AdminUserController::class, 'resetPassword'],       name: 'admin.users.reset_password', permission: 'employees.update');
     $r->post('/users/{id:employee}/rates',         [AdminUserController::class, 'setUserRate'],         name: 'admin.users.rates.set', permission: 'employees.update');
     $r->post('/users/{id:employee}/rates/{rid}/delete', [AdminUserController::class, 'deleteUserRate'], name: 'admin.users.rates.delete', permission: 'employees.update');
 

@@ -14,7 +14,7 @@ use kintai\Core\Database\Migration;
  * création n'insérait que 3 lignes fixes (fr/en/ja) à l'installation ; aucune donnée
  * utilisateur n'y a jamais été écrite depuis — rien à migrer avant suppression.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         // translations référence languages par clé étrangère : la dropper en premier.

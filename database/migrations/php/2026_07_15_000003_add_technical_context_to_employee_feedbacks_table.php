@@ -12,7 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
  * à trier un signalement de bug sans devoir redemander la page, la version et
  * l'appareil à l'employé : voir FeedbackController::submit().
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('employee_feedbacks', 'page_path')) {

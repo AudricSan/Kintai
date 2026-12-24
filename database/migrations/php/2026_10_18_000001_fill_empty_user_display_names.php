@@ -12,7 +12,7 @@ use kintai\Core\Services\UserDisplayName;
  * nom dans les listes et le planning. Leur nom affiché devient « Nom Prénom » (UserDisplayName, règle désormais
  * appliquée à chaque enregistrement). Un compte sans nom ni prénom n'est pas touché.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $conn = $this->capsule->getConnection();

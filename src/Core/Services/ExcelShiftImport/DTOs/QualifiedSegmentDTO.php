@@ -26,7 +26,7 @@ final class QualifiedSegmentDTO
         }
     }
 
-    public function isShift(): bool   { return $this->type === 'shift'; }
+    public function isShift(): bool { return $this->type === 'shift'; }
     public function isAbsence(): bool { return $this->type === 'absence'; }
 
     public function isHighConfidence(): bool { return $this->confidenceScore >= 70; }

@@ -37,7 +37,7 @@ final class NewBundleScriptTest extends TestCase
 
         $root = $this->dir . '/kintai-bundle-my-sample';
         foreach (['bundle.json', 'LICENSE', '.kintai-path', 'phpunit.xml', 'routes.php', 'src/MySampleBundle.php', 'src/Controllers/Web/MySampleController.php',
-                  'Views/index.php', 'lang/fr.json', 'lang/en.json', 'lang/ja.json', 'tests/ContractTest.php', 'tests/bootstrap.php', '.github/workflows/tests.yml', '.github/workflows/release.yml', 'README.md', 'CHANGELOG.md'] as $file) {
+            'Views/index.php', 'lang/fr.json', 'lang/en.json', 'lang/ja.json', 'tests/ContractTest.php', 'tests/bootstrap.php', '.github/workflows/tests.yml', '.github/workflows/release.yml', 'README.md', 'CHANGELOG.md'] as $file) {
             $this->assertFileExists($root . '/' . $file);
         }
 

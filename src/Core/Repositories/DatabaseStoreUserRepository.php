@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-
 namespace kintai\Core\Repositories;
 
 use kintai\Domain\Eloquent\StoreUser as EloquentStoreUser;

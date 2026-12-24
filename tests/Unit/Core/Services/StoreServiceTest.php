@@ -67,7 +67,7 @@ final class StoreServiceTest extends TestCase
 
         $this->stores->expects($this->once())->method('saveFeatureDecisions')->with(1, $decisions);
         $this->stores->expects($this->once())->method('save')->with(
-            $this->callback(fn (array $storeData) => !array_key_exists('features', $storeData)),
+            $this->callback(fn(array $storeData) => !array_key_exists('features', $storeData)),
         )->willReturn(['id' => 1]);
 
         $this->service()->updateStore(1, $data);
@@ -89,7 +89,7 @@ final class StoreServiceTest extends TestCase
     {
         $this->stores = $this->createMock(StoreRepositoryInterface::class);
         $this->stores->expects($this->once())->method('save')->with(
-            $this->callback(fn (array $data) => $data['currency_symbol_style'] === 'kanji'),
+            $this->callback(fn(array $data) => $data['currency_symbol_style'] === 'kanji'),
         )->willReturn(['id' => 1]);
 
         $this->service()->createStore(['code' => 'ST01', 'name' => 'Store A']);
@@ -99,7 +99,7 @@ final class StoreServiceTest extends TestCase
     {
         $this->stores = $this->createMock(StoreRepositoryInterface::class);
         $this->stores->expects($this->once())->method('save')->with(
-            $this->callback(fn (array $data) => $data['currency_symbol_style'] === 'international'),
+            $this->callback(fn(array $data) => $data['currency_symbol_style'] === 'international'),
         )->willReturn(['id' => 1]);
 
         $this->service()->createStore(['code' => 'ST01', 'name' => 'Store A', 'currency_symbol_style' => 'international']);
@@ -122,7 +122,7 @@ final class StoreServiceTest extends TestCase
         $this->stores->expects($this->atLeastOnce())->method('findById')->with(1)->willReturn($existingStore);
 
         $this->stores->expects($this->once())->method('save')->with(
-            $this->callback(fn (array $data) => $data['currency_symbol_style'] === 'international'),
+            $this->callback(fn(array $data) => $data['currency_symbol_style'] === 'international'),
         )->willReturn($existingStore);
 
         $this->service()->updateStore(1, ['name' => 'Store A renamed']);

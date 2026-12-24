@@ -70,9 +70,9 @@ function wcag_contrast_color(string $hex): string
     $hex = ltrim($hex, '#');
     $hex = substr($hex, 0, 6);
     if (strlen($hex) === 3) {
-        $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
     }
-    if (strlen($hex) < 6) return '#ffffff';
+    if (strlen($hex) < 6) { return '#ffffff'; }
     $r = hexdec(substr($hex, 0, 2));
     $g = hexdec(substr($hex, 2, 2));
     $b = hexdec(substr($hex, 4, 2));
@@ -98,7 +98,7 @@ function __(string $key, array $replace = []): string
     } catch (\Throwable $e) {
         // En cas d'erreur avant que le service soit prêt
     }
-    
+
     return $key;
 }
 

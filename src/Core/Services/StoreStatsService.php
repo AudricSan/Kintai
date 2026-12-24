@@ -153,11 +153,11 @@ final class StoreStatsService implements StoreStatsServiceInterface
 
         $gaps = [];
         foreach ($shiftsByUser as $userShifts) {
-            if (count($userShifts) < 2) continue;
+            if (count($userShifts) < 2) { continue; }
             usort($userShifts, fn($a, $b) => strcmp($a['starts_at'], $b['starts_at']));
             for ($i = 1; $i < count($userShifts); $i++) {
                 $gap = strtotime($userShifts[$i]['starts_at']) - strtotime($userShifts[$i - 1]['ends_at']);
-                if ($gap > 0) $gaps[] = $gap / 3600;
+                if ($gap > 0) { $gaps[] = $gap / 3600; }
             }
         }
 
@@ -170,10 +170,10 @@ final class StoreStatsService implements StoreStatsServiceInterface
             $sh = (int) substr($s['start_time'], 0, 2);
             $eh = (int) substr($s['end_time'],   0, 2);
             if (!(bool) $s['cross_midnight']) {
-                for ($h = $sh; $h < $eh; $h++) $hoursBySlot[$h]++;
+                for ($h = $sh; $h < $eh; $h++) { $hoursBySlot[$h]++; }
             } else {
-                for ($h = $sh; $h < 24; $h++) $hoursBySlot[$h]++;
-                for ($h = 0; $h < $eh; $h++) $hoursBySlot[$h]++;
+                for ($h = $sh; $h < 24; $h++) { $hoursBySlot[$h]++; }
+                for ($h = 0; $h < $eh; $h++) { $hoursBySlot[$h]++; }
             }
         }
         $avgEmpPerHour = $activeDays > 0
@@ -223,7 +223,7 @@ final class StoreStatsService implements StoreStatsServiceInterface
         $modDelays      = [];
         foreach ($modifiedShifts as $s) {
             $d = strtotime($s['updated_at']) - strtotime($s['created_at']);
-            if ($d > 0) $modDelays[] = $d / 3600;
+            if ($d > 0) { $modDelays[] = $d / 3600; }
         }
 
         $modByDow = array_fill(1, 7, 0);
@@ -344,8 +344,7 @@ final class StoreStatsService implements StoreStatsServiceInterface
         $efficiencyScore = $totalGrossHours > 0 ? round($totalNetHours / $totalGrossHours * 100) : 100;
         $stabilityScore = round(max(0, 100 - $modRate));
         $burnoutRisk    = 0;
-        if ($maxConsecDays > 6) $burnoutRisk += 30;
-        elseif ($maxConsecDays > 4) $burnoutRisk += 15;
+        if ($maxConsecDays > 6) { $burnoutRisk += 30; } elseif ($maxConsecDays > 4) { $burnoutRisk += 15; }
         $burnoutRisk += min(30, $shortRestCount * 5);
         $burnoutRisk += (($hours ? max($hours) : 0) > 50) ? 20 : (($hours ? max($hours) : 0) > 40 ? 10 : 0);
         $burnoutRisk = min(100, $burnoutRisk);
@@ -590,7 +589,7 @@ final class StoreStatsService implements StoreStatsServiceInterface
                 'labor_calc'  => $calc,
                 'hours'       => round($hoursByDate[$date] ?? 0.0, 1),
                 'customers'   => $customers,
-                'rev_per_cust'=> $customers > 0 ? round($sales / $customers, 2) : null,
+                'rev_per_cust' => $customers > 0 ? round($sales / $customers, 2) : null,
                 'lc_pct'      => $lcPct,
                 'lc_pct_calc' => $lcPctCalc,
                 'variance'    => round($labor - $calc, 2),
@@ -683,7 +682,7 @@ final class StoreStatsService implements StoreStatsServiceInterface
             $netMin   += $wage['net_minutes'];
             $workDays[$s['shift_date']] = true;
 
-            if ($wage['rate'] > 0) $anyRate = true;
+            if ($wage['rate'] > 0) { $anyRate = true; }
             $cost += $wage['amount'];
         }
 
@@ -702,9 +701,9 @@ final class StoreStatsService implements StoreStatsServiceInterface
 
         $absDays = 0;
         foreach (Absences::current()->forStore($storeId) as $t) {
-            if ((int) ($t['user_id'] ?? 0) !== $userId) continue;
-            if (($t['status'] ?? '') !== 'approved') continue;
-            if (($t['start_date'] ?? '') < $since) continue;
+            if ((int) ($t['user_id'] ?? 0) !== $userId) { continue; }
+            if (($t['status'] ?? '') !== 'approved') { continue; }
+            if (($t['start_date'] ?? '') < $since) { continue; }
             $absDays += max(1, (int) round((strtotime($t['end_date']) - strtotime($t['start_date'])) / 86400) + 1);
         }
 
@@ -953,7 +952,7 @@ final class StoreStatsService implements StoreStatsServiceInterface
         foreach ($shifts as $s) {
             $tid  = $s['shift_type_id'] ? (int) $s['shift_type_id'] : null;
             $wage = $wageCalc->costOf($s, $storeTypesMap, $personalRates);
-            if ($wage['rate'] > 0) $anyRate = true;
+            if ($wage['rate'] > 0) { $anyRate = true; }
             $totalGrossMin += $wage['gross_minutes'];
             $totalNetMin   += $wage['net_minutes'];
             $totalCost     += $wage['amount'];

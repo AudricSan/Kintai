@@ -151,7 +151,7 @@ final class PasswordResetControllerI18nTest extends TestCase
         foreach (['fr', 'en', 'ja'] as $lang) {
             $messages = json_decode((string) file_get_contents(dirname(__DIR__, 4) . "/lang/{$lang}.json"), true);
             foreach (['forgot_password_title', 'new_password', 'confirm_password', 'new_request', 'connect',
-                      'password_mismatch', 'reset_password_invalid_link', 'reset_password_too_short', 'reset_password_submit'] as $key) {
+                'password_mismatch', 'reset_password_invalid_link', 'reset_password_too_short', 'reset_password_submit'] as $key) {
                 $this->assertArrayHasKey($key, $messages, "{$lang}.json : clé « {$key} » manquante");
             }
         }

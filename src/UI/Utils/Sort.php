@@ -21,8 +21,8 @@ final class Sort
      */
     public static function icon(string $key, string $current): string
     {
-        if (str_starts_with($current, $key . '_asc'))  return ' ↑';
-        if (str_starts_with($current, $key . '_desc')) return ' ↓';
+        if (str_starts_with($current, $key . '_asc')) {  return ' ↑'; }
+        if (str_starts_with($current, $key . '_desc')) { return ' ↓'; }
         return '';
     }
 
@@ -31,8 +31,8 @@ final class Sort
      */
     public static function ariaSort(string $key, string $current): string
     {
-        if (str_starts_with($current, $key . '_asc'))  return 'ascending';
-        if (str_starts_with($current, $key . '_desc')) return 'descending';
+        if (str_starts_with($current, $key . '_asc')) {  return 'ascending'; }
+        if (str_starts_with($current, $key . '_desc')) { return 'descending'; }
         return 'none';
     }
 

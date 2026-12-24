@@ -125,7 +125,7 @@ final class AdminShiftController
 
         // Get filtered shifts from service
         $allShifts = $this->shiftService->getShiftsForAdmin(
-            $managedIds ?? array_map(fn($s) => (int)$s['id'], $this->stores->findAll()),
+            $managedIds ?? array_map(fn($s) => (int) $s['id'], $this->stores->findAll()),
             $filterMonth,
             $filterStoreId,
             $filterUserId
@@ -143,12 +143,12 @@ final class AdminShiftController
             $netA   = (int) ($a['duration_minutes'] ?? 0) - (int) ($a['pause_minutes'] ?? 0);
             $netB   = (int) ($b['duration_minutes'] ?? 0) - (int) ($b['pause_minutes'] ?? 0);
             return match ($sort) {
-                'staff_asc'     => strcmp($nameA, $nameB)  ?: strcmp($dateA, $dateB),
-                'staff_desc'    => strcmp($nameB, $nameA)  ?: strcmp($dateA, $dateB),
-                'type_asc'      => strcmp($typeA, $typeB)  ?: strcmp($dateA, $dateB),
-                'type_desc'     => strcmp($typeB, $typeA)  ?: strcmp($dateA, $dateB),
-                'duration_asc'  => ($netA <=> $netB)       ?: strcmp($dateA, $dateB),
-                'duration_desc' => ($netB <=> $netA)       ?: strcmp($dateA, $dateB),
+                'staff_asc'     => strcmp($nameA, $nameB) ?: strcmp($dateA, $dateB),
+                'staff_desc'    => strcmp($nameB, $nameA) ?: strcmp($dateA, $dateB),
+                'type_asc'      => strcmp($typeA, $typeB) ?: strcmp($dateA, $dateB),
+                'type_desc'     => strcmp($typeB, $typeA) ?: strcmp($dateA, $dateB),
+                'duration_asc'  => ($netA <=> $netB) ?: strcmp($dateA, $dateB),
+                'duration_desc' => ($netB <=> $netA) ?: strcmp($dateA, $dateB),
                 'date_asc'      => strcmp($dateA, $dateB),
                 default         => strcmp($dateB, $dateA), // date_desc
             };
@@ -209,9 +209,9 @@ final class AdminShiftController
         foreach ($this->availableStores($managedIds) as $store) {
             foreach ($this->storeUsers->findByStore((int) $store['id']) as $m) {
                 $uid = (int) $m['user_id'];
-                if (isset($membersMap[$uid])) continue;
+                if (isset($membersMap[$uid])) { continue; }
                 $u = $this->users->findById($uid);
-                if (!$u || !empty($u['deleted_at']) || (int) ($u['is_active'] ?? 1) !== 1) continue;
+                if (!$u || !empty($u['deleted_at']) || (int) ($u['is_active'] ?? 1) !== 1) { continue; }
                 $membersMap[$uid]  = $u;
                 $usersColour[$uid] = $u['color'] ?? '#6366f1';
                 $allMembers[]      = $u;
@@ -298,7 +298,7 @@ final class AdminShiftController
 
         // Mode d'affichage
         $viewMode = $request->query('view') ?? 'week';
-        if (!in_array($viewMode, ['week', '3days'], true)) $viewMode = 'week';
+        if (!in_array($viewMode, ['week', '3days'], true)) { $viewMode = 'week'; }
 
         // Plage de dates
         $startParam = (string) ($request->query('start') ?? $today);
@@ -376,7 +376,7 @@ final class AdminShiftController
         if ($filterStoreId > 0) {
             foreach ($this->shifts->findByStore($filterStoreId) as $s) {
                 $d = $s['shift_date'] ?? '';
-                if ($d < $dateFrom || $d > $dateTo) continue;
+                if ($d < $dateFrom || $d > $dateTo) { continue; }
                 $uid = (int) ($s['user_id'] ?? 0);
                 $shiftsByDateUser[$d][$uid][] = $s;
             }
@@ -454,7 +454,7 @@ final class AdminShiftController
         $today      = date('Y-m-d');
 
         $viewMode = $request->query('view') ?? 'week';
-        if (!in_array($viewMode, ['week', '3days'], true)) $viewMode = 'week';
+        if (!in_array($viewMode, ['week', '3days'], true)) { $viewMode = 'week'; }
 
         $startParam = (string) ($request->query('start') ?? $today);
         try {
@@ -518,7 +518,7 @@ final class AdminShiftController
         if ($filterStoreId > 0) {
             foreach ($this->shifts->findByStore($filterStoreId) as $s) {
                 $d = $s['shift_date'] ?? '';
-                if ($d < $dateFrom || $d > $dateTo) continue;
+                if ($d < $dateFrom || $d > $dateTo) { continue; }
                 $uid = (int) ($s['user_id'] ?? 0);
                 $shiftsByDateUser[$d][$uid][] = $s;
             }
@@ -787,12 +787,12 @@ final class AdminShiftController
         $deletedIds = [];
         foreach ($ids as $rawId) {
             $id    = (int) $rawId;
-            if ($id <= 0) continue;
+            if ($id <= 0) { continue; }
             $shift = $this->shifts->findById($id);
-            if (!$shift) continue;
+            if (!$shift) { continue; }
             // Vérification d'accès au store
             $storeId = (int) ($shift['store_id'] ?? 0);
-            if ($managedIds !== null && !in_array($storeId, $managedIds, true)) continue;
+            if ($managedIds !== null && !in_array($storeId, $managedIds, true)) { continue; }
             $this->writer->delete($shift);
             $deletedIds[] = $id;
             $deleted++;
@@ -875,7 +875,7 @@ final class AdminShiftController
 
         $filterStoreId = (int) ($request->query('store_id') ?? 0);
         $filterMonth   = $request->query('month') ?? '';
-        if (!preg_match('/^\d{4}-\d{2}$/', $filterMonth)) $filterMonth = '';
+        if (!preg_match('/^\d{4}-\d{2}$/', $filterMonth)) { $filterMonth = ''; }
 
         // Avec un mois, seule sa plage est lue en base ; sans mois, tout l'historique reste nécessaire.
         $allShifts = $filterMonth !== ''
@@ -902,7 +902,7 @@ final class AdminShiftController
         $byUser = [];
         foreach ($allShifts as $s) {
             $uid = (int) ($s['user_id'] ?? 0);
-            if ($uid > 0) $byUser[$uid][] = $s;
+            if ($uid > 0) { $byUser[$uid][] = $s; }
         }
 
         $conflicts = [];
@@ -923,7 +923,7 @@ final class AdminShiftController
                 for ($j = $i + 1; $j < $n; $j++) {
                     $b      = $userShifts[$j];
                     $startB = strtotime(($b['shift_date'] ?? '') . ' ' . ($b['start_time'] ?? '00:00'));
-                    if ($startB >= $endA) break; // plus de chevauchement possible
+                    if ($startB >= $endA) { break; } // plus de chevauchement possible
                     $endB = !empty($b['cross_midnight'])
                         ? strtotime(date('Y-m-d', strtotime(($b['shift_date'] ?? '') . ' +1 day')) . ' ' . ($b['end_time'] ?? '00:00'))
                         : strtotime(($b['shift_date'] ?? '') . ' ' . ($b['end_time'] ?? '00:00'));
@@ -965,7 +965,7 @@ final class AdminShiftController
         foreach ($allShifts as $s) {
             $sid = (int) ($s['store_id'] ?? 0);
             $min = $storesMinMap[$sid] ?? 0;
-            if ($min <= 0) continue;
+            if ($min <= 0) { continue; }
             $dur = (int) ($s['duration_minutes'] ?? 0);
             if ($dur > 0 && $dur < $min) {
                 $tooShort[] = $s;
@@ -1012,8 +1012,8 @@ final class AdminShiftController
 
             $shiftKeep   = $this->shifts->findById($idKeep);
             $shiftDelete = $this->shifts->findById($idDelete);
-            if ($shiftKeep)   $this->assertStoreAccess($request, (int) $shiftKeep['store_id']);
-            if ($shiftDelete) $this->assertStoreAccess($request, (int) $shiftDelete['store_id']);
+            if ($shiftKeep) {   $this->assertStoreAccess($request, (int) $shiftKeep['store_id']); }
+            if ($shiftDelete) { $this->assertStoreAccess($request, (int) $shiftDelete['store_id']); }
 
             // L'un des deux a déjà disparu (double clic, page restée ouverte) : il n'y a plus de conflit à résoudre.
             if ($shiftKeep !== null && $shiftDelete !== null) {
@@ -1057,7 +1057,7 @@ final class AdminShiftController
         $byUser = [];
         foreach ($allShifts as $s) {
             $uid = (int) ($s['user_id'] ?? 0);
-            if ($uid > 0) $byUser[$uid][] = $s;
+            if ($uid > 0) { $byUser[$uid][] = $s; }
         }
 
         $toDelete = [];
@@ -1077,7 +1077,7 @@ final class AdminShiftController
                 for ($j = $i + 1; $j < $n; $j++) {
                     $b      = $userShifts[$j];
                     $startB = strtotime(($b['shift_date'] ?? '') . ' ' . ($b['start_time'] ?? '00:00'));
-                    if ($startB >= $endA) break;
+                    if ($startB >= $endA) { break; }
                     $endB = !empty($b['cross_midnight'])
                         ? strtotime(date('Y-m-d', strtotime(($b['shift_date'] ?? '') . ' +1 day')) . ' ' . ($b['end_time'] ?? '00:00'))
                         : strtotime(($b['shift_date'] ?? '') . ' ' . ($b['end_time'] ?? '00:00'));
@@ -1095,7 +1095,7 @@ final class AdminShiftController
         $deletedShifts = [];
         foreach (array_keys($toDelete) as $idDel) {
             $shift = $this->shifts->findById($idDel);
-            if (!$shift) continue;
+            if (!$shift) { continue; }
             $deletedShifts[] = $shift;
             $this->writer->delete($shift);
             $deleted++;

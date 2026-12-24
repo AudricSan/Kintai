@@ -85,7 +85,7 @@ final class MailerService
     {
         return new SmtpTransport(
             host:       (string) ($this->smtp['host']       ?? 'localhost'),
-            port:       (int)    ($this->smtp['port']       ?? 587),
+            port:       (int) ($this->smtp['port']       ?? 587),
             username:   (string) ($this->smtp['username']   ?? ''),
             password:   (string) ($this->smtp['password']   ?? ''),
             encryption: (string) ($this->smtp['encryption'] ?? 'tls'),

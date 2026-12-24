@@ -190,7 +190,7 @@ final class SetupStepsTest extends TestCase
         $sent = [];
         $factory = function (array $config) use (&$sent): MailerService {
             $sent['config'] = $config;
-            return new MailerService($config, new class($sent) implements \kintai\Core\Mail\MailTransportInterface {
+            return new MailerService($config, new class ($sent) implements \kintai\Core\Mail\MailTransportInterface {
                 public function __construct(private array &$sent) {}
 
                 public function send(string $fromAddress, string $fromName, array $to, string $subject, string $htmlBody, array $attachmentPaths = [], array $extraHeaders = []): bool

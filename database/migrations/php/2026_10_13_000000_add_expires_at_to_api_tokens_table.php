@@ -12,7 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
  * ApiAuthMiddleware le lit : sur une installation neuve, POST /api/v1/auth/login répondait 500
  * (« table api_tokens has no column named expires_at »). Les anciennes instances l'ont, héritée d'un ancien schéma.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('api_tokens', 'expires_at')) {

@@ -203,8 +203,8 @@ final class AdminUserController
             $roleB   = (int) ($b['is_admin'] ?? 0);
             $statA   = (int) (!empty($a['is_active']) && empty($a['deleted_at']));
             $statB   = (int) (!empty($b['is_active']) && empty($b['deleted_at']));
-            $hA      = $userStats[(int)($a['id'] ?? 0)]['hours_month'] ?? 0;
-            $hB      = $userStats[(int)($b['id'] ?? 0)]['hours_month'] ?? 0;
+            $hA      = $userStats[(int) ($a['id'] ?? 0)]['hours_month'] ?? 0;
+            $hB      = $userStats[(int) ($b['id'] ?? 0)]['hours_month'] ?? 0;
             return match ($sort) {
                 'name_desc'   => strcmp($nameB, $nameA),
                 'email_asc'   => strcmp($emailA, $emailB) ?: strcmp($nameA, $nameB),
@@ -562,13 +562,13 @@ final class AdminUserController
             $base = mb_strtolower($firstName . '.' . $lastName);
             $base = preg_replace('/[^a-z0-9.]/', '', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $base));
             $base = trim($base, '.');
-            if ($base === '') $base = 'user';
+            if ($base === '') { $base = 'user'; }
             $email   = $base . '@kintai.local';
             $attempt = 0;
             while ($this->users->findByEmail($email) !== null) {
                 $attempt++;
                 $email = $base . $attempt . '@kintai.local';
-                if ($attempt > 99) break;
+                if ($attempt > 99) { break; }
             }
         } elseif ($this->users->findByEmail($email) !== null) {
             // Email fourni explicitement (pas auto-généré) : évite un crash SQL
@@ -711,7 +711,7 @@ final class AdminUserController
         foreach ($userShiftTypes as $t) {
             $tid = (int) $t['id'];
             $names = array_values(array_filter(array_map(
-                fn ($sid) => $storesMap[$sid] ?? null,
+                fn($sid) => $storesMap[$sid] ?? null,
                 array_intersect($this->shiftTypes->getStoreIds($tid), $userStoreIds),
             )));
             sort($names);

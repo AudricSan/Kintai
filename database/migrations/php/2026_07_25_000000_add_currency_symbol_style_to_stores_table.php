@@ -11,7 +11,7 @@ use Illuminate\Database\Schema\Blueprint;
  * Permet à un store en JPY de choisir l'affichage du yen : kanji (円, historique)
  * ou symbole international (¥).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('stores', 'currency_symbol_style')) {

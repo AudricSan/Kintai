@@ -24,10 +24,10 @@ final class Modal implements ComponentInterface
         return new self($id);
     }
 
-    public function title(string $title): self   { $this->title = $title; return $this; }
-    public function body(string $body): self      { $this->body = $body; return $this; }
-    public function footer(string $footer): self  { $this->footer = $footer; return $this; }
-    public function wide(): self                  { $this->wide = true; return $this; }
+    public function title(string $title): self { $this->title = $title; return $this; }
+    public function body(string $body): self { $this->body = $body; return $this; }
+    public function footer(string $footer): self { $this->footer = $footer; return $this; }
+    public function wide(): self { $this->wide = true; return $this; }
 
     public function render(): string
     {

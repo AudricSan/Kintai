@@ -14,7 +14,7 @@ use kintai\Core\Validation\ColorRule;
  * remplace ce qui est déjà en base et ne respecte pas ce format par la couleur par défaut du champ
  * (null pour les rôles, dont la couleur est facultative).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     private const DEFAULT_COLOR = '#3B82F6';
 
     public function up(): void

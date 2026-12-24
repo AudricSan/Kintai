@@ -33,8 +33,8 @@ final class InstallRequirements
         ?Closure $extensionLoaded = null,
         ?Closure $isWritable = null,
     ) {
-        $this->extensionLoaded = $extensionLoaded ?? static fn (string $ext): bool => extension_loaded($ext);
-        $this->isWritable      = $isWritable ?? static fn (string $path): bool => is_writable($path);
+        $this->extensionLoaded = $extensionLoaded ?? static fn(string $ext): bool => extension_loaded($ext);
+        $this->isWritable      = $isWritable ?? static fn(string $path): bool => is_writable($path);
     }
 
     /**

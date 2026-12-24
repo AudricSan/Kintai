@@ -13,7 +13,7 @@ use kintai\Core\Database\Migration;
  * (voir SessionMiddleware), et config/auth.php:'remember_me' n'est lu par rien. Les deux
  * tables ne contiennent donc jamais aucune donnée réelle sur aucune instance existante.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $this->schema()->dropIfExists('remember_tokens');

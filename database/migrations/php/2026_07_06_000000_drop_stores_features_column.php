@@ -14,7 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
  * admin n'étaient alors jamais réellement appliquées pour les employés/managers.
  * store_features devient la seule source de vérité.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasColumn('stores', 'features')) {

@@ -200,7 +200,7 @@ final class ThemeColorPalette
     private static function tint(string $hex, float $whiteRatio): string
     {
         [$r, $g, $b] = self::hexToRgb($hex);
-        $mix = static fn (int $c): int => (int) round($c * (1 - $whiteRatio) + 255 * $whiteRatio);
+        $mix = static fn(int $c): int => (int) round($c * (1 - $whiteRatio) + 255 * $whiteRatio);
         return self::rgbToHex($mix($r), $mix($g), $mix($b));
     }
 

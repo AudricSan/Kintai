@@ -12,7 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
  * findByStoreBetween()), mais la table n'était indexée que par (user_id, store_id) : chaque lecture parcourait tout
  * l'historique des pointages du store.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     private const INDEX = 'timeclocks_store_id_shift_date_index';
 
     public function up(): void

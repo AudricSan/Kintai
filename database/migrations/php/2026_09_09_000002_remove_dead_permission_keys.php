@@ -15,8 +15,7 @@ use kintai\Core\Database\Migration;
  * catalogue ; cette migration nettoie les lignes role_permissions
  * correspondantes, qui ne seront plus jamais lues.
  */
-return new class($this->capsule) extends Migration {
-
+return new class ($this->capsule) extends Migration {
     private const DEAD_KEYS = ['settings.update', 'shifts.export', 'shifts.validate'];
 
     public function up(): void

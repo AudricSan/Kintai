@@ -47,10 +47,10 @@ final class UserPicker implements ComponentInterface
     }
 
     /** @param array<int|string> $ids */
-    public function selected(array $ids): self        { $this->selected = array_map('intval', array_values($ids)); return $this; }
-    public function legend(string $legend): self      { $this->legend = $legend; return $this; }
-    public function hint(string $hint): self          { $this->hint = $hint; return $this; }
-    public function emptyMessage(string $msg): self   { $this->emptyMessage = $msg; return $this; }
+    public function selected(array $ids): self { $this->selected = array_map('intval', array_values($ids)); return $this; }
+    public function legend(string $legend): self { $this->legend = $legend; return $this; }
+    public function hint(string $hint): self { $this->hint = $hint; return $this; }
+    public function emptyMessage(string $msg): self { $this->emptyMessage = $msg; return $this; }
 
     public function render(): string
     {

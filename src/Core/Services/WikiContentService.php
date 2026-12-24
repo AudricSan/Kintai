@@ -358,7 +358,7 @@ final class WikiContentService
     {
         $lines = array_filter(
             explode("\n", $md),
-            static fn (string $line): bool => !str_contains($line, '🌐')
+            static fn(string $line): bool => !str_contains($line, '🌐')
         );
 
         return implode("\n", $lines);

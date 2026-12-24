@@ -49,8 +49,8 @@ final class GithubIssueServiceTest extends TestCase
         putenv('GITHUB_ISSUES_TOKEN=ghp_test_token');
         putenv('GITHUB_UPDATE_REPO=AudricSan/Kintai');
 
-        $poster = fn(string $url, array $headers, string $payload): ?string =>
-            json_encode(['html_url' => 'https://github.com/AudricSan/Kintai/issues/42']);
+        $poster = fn(string $url, array $headers, string $payload): ?string
+            => json_encode(['html_url' => 'https://github.com/AudricSan/Kintai/issues/42']);
 
         $service = new GithubIssueService($poster);
         $result = $service->createIssue('Bug title', 'Bug body');
@@ -76,8 +76,8 @@ final class GithubIssueServiceTest extends TestCase
     {
         putenv('GITHUB_ISSUES_TOKEN=ghp_test_token');
 
-        $poster = fn(string $url, array $headers, string $payload): ?string =>
-            json_encode(['message' => 'Bad credentials']);
+        $poster = fn(string $url, array $headers, string $payload): ?string
+            => json_encode(['message' => 'Bad credentials']);
 
         $service = new GithubIssueService($poster);
         $result = $service->createIssue('Bug title', 'Bug body');

@@ -56,32 +56,20 @@ final class InstanceTimestamps implements Dispatcher
         }
     }
 
-    public function listen($events, $listener = null)
-    {
-    }
+    public function listen($events, $listener = null) {}
 
     public function hasListeners($eventName)
     {
         return false;
     }
 
-    public function subscribe($subscriber)
-    {
-    }
+    public function subscribe($subscriber) {}
 
-    public function push($event, $payload = [])
-    {
-    }
+    public function push($event, $payload = []) {}
 
-    public function flush($event)
-    {
-    }
+    public function flush($event) {}
 
-    public function forget($event)
-    {
-    }
+    public function forget($event) {}
 
-    public function forgetPushed()
-    {
-    }
+    public function forgetPushed() {}
 }

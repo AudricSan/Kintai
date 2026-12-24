@@ -7,7 +7,7 @@ namespace kintai\Database\Migrations;
 use kintai\Core\Database\Migration;
 use Illuminate\Database\Schema\Blueprint;
 
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasTable('api_tokens')) {

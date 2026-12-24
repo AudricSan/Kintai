@@ -52,7 +52,7 @@ final class AdminShiftControllerTest extends TestCase
     {
         $this->ensureViewFile('scheduling.shifts');
         $this->ensureViewFile('layout.app');
-        
+
         $this->shifts = $this->createStub(ShiftRepositoryInterface::class);
         $this->shiftTypes = $this->createStub(ShiftTypeRepositoryInterface::class);
         $this->stores = $this->createStub(StoreRepositoryInterface::class);

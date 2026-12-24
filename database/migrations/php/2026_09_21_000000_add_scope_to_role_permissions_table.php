@@ -14,7 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
  * permissionIsGlobalOnRole(). 'local' (défaut) = comportement actuel,
  * inchangé pour toutes les lignes existantes.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('role_permissions', 'scope')) {

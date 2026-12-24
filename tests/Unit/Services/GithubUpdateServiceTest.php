@@ -155,15 +155,15 @@ final class GithubUpdateServiceTest extends TestCase
         $asked = [];
         $make = function (?string $source) use (&$asked): GithubUpdateService {
             return new GithubUpdateService(
-            $this->updateService,
-            $this->backup,
-            $this->migrator,
-            $this->makeSettings(),
-            $this->tmpDir,
-            fileFetcher: function (string $repo, string $token, string $tag, string $path) use (&$asked, $source): ?string {
-                $asked[] = [$tag, $path];
-                return $source;
-            },
+                $this->updateService,
+                $this->backup,
+                $this->migrator,
+                $this->makeSettings(),
+                $this->tmpDir,
+                fileFetcher: function (string $repo, string $token, string $tag, string $path) use (&$asked, $source): ?string {
+                    $asked[] = [$tag, $path];
+                    return $source;
+                },
             );
         };
 

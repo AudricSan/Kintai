@@ -17,7 +17,7 @@ use kintai\Core\Database\Migration;
  * Idempotente (peut être ré-exécutée sans dupliquer, s'appuie sur
  * RoleAssignmentRepositoryInterface::assign()).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $conn = $this->capsule->getConnection();

@@ -30,8 +30,7 @@ final class AppResetService
     public function __construct(
         private readonly Capsule $capsule,
         private readonly MigrationRunner $migrationRunner,
-    ) {
-    }
+    ) {}
 
     /**
      * Vide toutes les données opérationnelles en conservant l'Owner, les stores/rôles

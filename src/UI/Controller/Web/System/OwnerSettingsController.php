@@ -186,7 +186,7 @@ final class OwnerSettingsController
             try {
                 $this->instanceLocale->set($locale);
                 $newData[InstanceLocale::ENV_KEY] = $locale;
-            } catch (\InvalidArgumentException | \RuntimeException) {
+            } catch (\InvalidArgumentException|\RuntimeException) {
                 $localeError = true;
             }
         }
@@ -199,7 +199,7 @@ final class OwnerSettingsController
             try {
                 $this->instanceTimezone->set($timezone);
                 $newData[InstanceTimezone::ENV_KEY] = $timezone;
-            } catch (\InvalidArgumentException | \RuntimeException) {
+            } catch (\InvalidArgumentException|\RuntimeException) {
                 $timezoneError = true;
             }
         }

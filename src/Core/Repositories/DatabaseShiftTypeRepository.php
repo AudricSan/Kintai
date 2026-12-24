@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-
 namespace kintai\Core\Repositories;
 
 use kintai\Domain\Eloquent\ShiftType as EloquentShiftType;
@@ -88,7 +87,7 @@ final class DatabaseShiftTypeRepository implements ShiftTypeRepositoryInterface
     {
         return ShiftTypeStore::where('shift_type_id', $shiftTypeId)
             ->pluck('store_id')
-            ->map(fn ($id) => (int) $id)
+            ->map(fn($id) => (int) $id)
             ->toArray();
     }
 

@@ -16,8 +16,7 @@ final class TranslationService
     public function __construct(
         private readonly TranslationRepositoryInterface $translationRepository,
         private readonly LanguageRepositoryInterface $languageRepository,
-    ) {
-    }
+    ) {}
 
     public function setLocale(string $locale): void
     {

@@ -29,13 +29,13 @@ final class VisualDetector
         private BorderDetector       $borderDetector,
         array $settings = []
     ) {
-        $this->blockSize          = (int)   ($settings['block_size']          ?? 9);
-        $this->shiftRows          = (int)   ($settings['shift_rows']          ?? 7);
+        $this->blockSize          = (int) ($settings['block_size']          ?? 9);
+        $this->shiftRows          = (int) ($settings['shift_rows']          ?? 7);
         $this->dateRowOffsets     = (array) ($settings['date_row_offsets']    ?? [2, 0, 1, 3]);
 
-        if ($this->blockSize < 2) $this->blockSize = 2;
-        if ($this->shiftRows < 1) $this->shiftRows = 1;
-        if (empty($this->dateRowOffsets)) $this->dateRowOffsets = [0];
+        if ($this->blockSize < 2) { $this->blockSize = 2; }
+        if ($this->shiftRows < 1) { $this->shiftRows = 1; }
+        if (empty($this->dateRowOffsets)) { $this->dateRowOffsets = [0]; }
     }
 
     /** @param Worksheet[] $sheets */
@@ -71,7 +71,7 @@ final class VisualDetector
         ?int $targetMonth
     ): array {
         $dateRaw = $this->findDateInBlock($sheet, $blockStart);
-        if ($dateRaw === null) return [];
+        if ($dateRaw === null) { return []; }
 
         $dateIso  = $this->toIsoDate($dateRaw, $targetYear, $targetMonth);
         $segments = [];
@@ -118,7 +118,7 @@ final class VisualDetector
                     'start_col'        => $col,
                     'color'            => $color,
                     'has_top_border'   => $hasTop,
-                    'has_bottom_border'=> $hasBottom,
+                    'has_bottom_border' => $hasBottom,
                     'segment_id'       => $segId,
                     'employee_name'    => $this->resolveText($sheet, $col, $rowNum),
                     'row_num'          => $rowNum,
@@ -129,7 +129,7 @@ final class VisualDetector
                     'start_col'        => $col,
                     'color'            => $color,
                     'has_top_border'   => $hasTop,
-                    'has_bottom_border'=> $hasBottom,
+                    'has_bottom_border' => $hasBottom,
                     'segment_id'       => $segId,
                     'employee_name'    => $this->resolveText($sheet, $col, $rowNum),
                     'row_num'          => $rowNum,
@@ -215,12 +215,12 @@ final class VisualDetector
     private function resolveText(Worksheet $sheet, int $col, int $row): ?string
     {
         $text = $this->getCellText($sheet, $col, $row);
-        if ($text === null) return null;
+        if ($text === null) { return null; }
         // Trim étendu : espaces ASCII + NBSP + espace pleine largeur japonais (U+3000)
         $text = rtrim($text, " \t\n\r\0\x0B\u{00A0}\u{3000}");
-        if ($text === '') return null;
+        if ($text === '') { return null; }
         // Ignorer les valeurs purement numériques (heures de la timeline)
-        if (preg_match('/^\d+$/', $text)) return null;
+        if (preg_match('/^\d+$/', $text)) { return null; }
         return $text;
     }
 
@@ -237,7 +237,7 @@ final class VisualDetector
         // Compter les occurrences nom par couleur
         $colorNameFreq = [];
         foreach ($segments as $seg) {
-            if ($seg->color === null || $seg->employeeName === null) continue;
+            if ($seg->color === null || $seg->employeeName === null) { continue; }
             $colorNameFreq[$seg->color][$seg->employeeName]
                 = ($colorNameFreq[$seg->color][$seg->employeeName] ?? 0) + 1;
         }
@@ -249,13 +249,13 @@ final class VisualDetector
             $colorToName[$color] = (string) array_key_first($names);
         }
 
-        if (empty($colorToName)) return $segments;
+        if (empty($colorToName)) { return $segments; }
 
         return array_map(function (SegmentDTO $seg) use ($colorToName): SegmentDTO {
             // Segment déjà nommé ou sans couleur → rien à faire
-            if ($seg->employeeName !== null || $seg->color === null) return $seg;
+            if ($seg->employeeName !== null || $seg->color === null) { return $seg; }
             $name = $colorToName[$seg->color] ?? null;
-            if ($name === null) return $seg;
+            if ($name === null) { return $seg; }
 
             return new SegmentDTO(
                 rowNumber:       $seg->rowNumber,
@@ -277,7 +277,7 @@ final class VisualDetector
 
     private function getCellColor(Worksheet $sheet, int $col, int $row): ?string
     {
-        if ($col < 1 || $row < 1) return null;
+        if ($col < 1 || $row < 1) { return null; }
 
         $coord    = Coordinate::stringFromColumnIndex($col) . $row;
         $fill     = $sheet->getCell($coord)->getStyle()->getFill();
@@ -297,7 +297,7 @@ final class VisualDetector
 
     private function getCellValue(Worksheet $sheet, int $col, int $row): mixed
     {
-        if ($col < 1 || $row < 1) return null;
+        if ($col < 1 || $row < 1) { return null; }
         $coord = Coordinate::stringFromColumnIndex($col) . $row;
         try {
             return $sheet->getCell($coord)->getCalculatedValue();
@@ -309,7 +309,7 @@ final class VisualDetector
     private function getCellText(Worksheet $sheet, int $col, int $row): ?string
     {
         $value = $this->getCellValue($sheet, $col, $row);
-        if ($value === null || $value === '') return null;
+        if ($value === null || $value === '') { return null; }
 
         $text = str_replace("\u{00A0}", ' ', (string) $value);
         $text = trim(preg_replace('/\s+/', ' ', $text) ?? '');

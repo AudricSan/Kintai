@@ -18,7 +18,7 @@ final class MigrationRunner
     {
         $this->capsule = $app->container()->make(Capsule::class);
         $this->migrationsPath = $app->basePath('database/migrations/php');
-        
+
         if (!is_dir($this->migrationsPath)) {
             mkdir($this->migrationsPath, 0775, true);
         }

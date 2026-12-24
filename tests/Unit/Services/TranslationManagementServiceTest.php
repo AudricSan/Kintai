@@ -19,7 +19,7 @@ final class TranslationManagementServiceTest extends TestCase
 
     private function makeService(): TranslationManagementService
     {
-        $repo = new class($this) implements TranslationRepositoryInterface {
+        $repo = new class ($this) implements TranslationRepositoryInterface {
             public function __construct(private TranslationManagementServiceTest $test) {}
             public function findByLocale(string $locale): array { return $this->test->data[$locale] ?? []; }
             public function findValue(string $locale, string $key): ?string { return $this->test->data[$locale][$key] ?? null; }
@@ -37,7 +37,7 @@ final class TranslationManagementServiceTest extends TestCase
             }
             public function delete(string $locale, string $key): int
             {
-                if (!isset($this->test->data[$locale][$key])) return 0;
+                if (!isset($this->test->data[$locale][$key])) { return 0; }
                 unset($this->test->data[$locale][$key]);
                 return 1;
             }

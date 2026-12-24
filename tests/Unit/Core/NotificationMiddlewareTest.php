@@ -90,7 +90,7 @@ final class NotificationMiddlewareTest extends TestCase
     /** Réglages en mémoire ; clés VAPID présentes ou non. */
     private function bindVapid(?string $public, ?string $private = 'private-key'): void
     {
-        $settings = new class($public, $private) implements AppSettingsRepositoryInterface {
+        $settings = new class ($public, $private) implements AppSettingsRepositoryInterface {
             public array $values = [];
 
             public function __construct(?string $public, ?string $private)

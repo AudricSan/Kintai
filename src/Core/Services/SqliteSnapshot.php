@@ -125,8 +125,8 @@ final class SqliteSnapshot
             }
         }
         // Compteurs AUTOINCREMENT : sans eux, un identifiant supprimé pourrait être réattribué.
-        $hasSequence = static fn(string $schema): bool =>
-            (bool) $pdo->query("SELECT COUNT(*) FROM $schema.sqlite_master WHERE name = 'sqlite_sequence'")->fetchColumn();
+        $hasSequence = static fn(string $schema): bool
+            => (bool) $pdo->query("SELECT COUNT(*) FROM $schema.sqlite_master WHERE name = 'sqlite_sequence'")->fetchColumn();
         if ($hasSequence('main') && $hasSequence('restored')) {
             $pdo->exec('DELETE FROM main.sqlite_sequence');
             $pdo->exec('INSERT INTO main.sqlite_sequence SELECT * FROM restored.sqlite_sequence');

@@ -17,7 +17,7 @@ use kintai\Core\Extension\KnownStoreFeatureKeys;
  * Conversion des magasins déjà configurés, pour qu'ils gardent exactement leur état : chaque fonctionnalité connue
  * (Core et bundles installés, actifs ou non) absente de leur liste reçoit une décision « désactivée ».
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('store_features', 'enabled')) {

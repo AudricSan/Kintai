@@ -20,7 +20,7 @@ use Illuminate\Database\Schema\Blueprint;
  * pour pouvoir rejouer proprement après un échec partiel (ex. is_read protégée
  * par un index composite legacy, à supprimer avant de pouvoir dropper la colonne).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $schema = $this->schema();

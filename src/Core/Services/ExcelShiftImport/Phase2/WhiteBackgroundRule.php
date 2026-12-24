@@ -49,8 +49,8 @@ final class WhiteBackgroundRule
             }
             if (!$hasBorders) {
                 $details = [];
-                if (!$segment->hasTopBorder)    $details[] = 'bordure haut manquante';
-                if (!$segment->hasBottomBorder) $details[] = 'bordure bas manquante';
+                if (!$segment->hasTopBorder) {    $details[] = 'bordure haut manquante'; }
+                if (!$segment->hasBottomBorder) { $details[] = 'bordure bas manquante'; }
                 $reasons[]      = 'Bordures manquantes : ' . implode(', ', $details);
                 $failedChecks[] = 'borders';
             }
@@ -72,10 +72,10 @@ final class WhiteBackgroundRule
     private function hasValidName(SegmentDTO $segment): bool
     {
         $name = $segment->employeeName;
-        if ($name === null || trim($name) === '') return false;
+        if ($name === null || trim($name) === '') { return false; }
         $trimmed = trim($name);
-        if (preg_match('/^\d+$/', $trimmed)) return false;
-        if (mb_strlen($trimmed) <= 1)          return false;
+        if (preg_match('/^\d+$/', $trimmed)) { return false; }
+        if (mb_strlen($trimmed) <= 1) {          return false; }
         return true;
     }
 }

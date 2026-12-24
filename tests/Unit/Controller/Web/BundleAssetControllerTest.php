@@ -14,9 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 final class FakeControllerAssetBundle extends Bundle
 {
-    public function __construct(private readonly string $assetsPath)
-    {
-    }
+    public function __construct(private readonly string $assetsPath) {}
 
     public function getName(): string
     {
@@ -28,9 +26,7 @@ final class FakeControllerAssetBundle extends Bundle
         return '1.0.0';
     }
 
-    public function register(): void
-    {
-    }
+    public function register(): void {}
 
     public function getAssetsPath(): ?string
     {

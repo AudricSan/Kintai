@@ -23,8 +23,7 @@ use kintai\Core\Database\Migration;
  * Idempotente : n'insère que les clés manquantes (une install fraîche les
  * reçoit déjà via le seed de MANAGER_DEFAULTS).
  */
-return new class($this->capsule) extends Migration {
-
+return new class ($this->capsule) extends Migration {
     private const ACTIONS = ['view', 'create', 'update', 'delete'];
 
     public function up(): void

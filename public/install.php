@@ -78,7 +78,7 @@ $switchingLanguage = isset($_POST['switch_language']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$switchingLanguage) {
     $input = InstallInput::fromPost($_POST, $defaultLocale);
-    $errors = array_map(static fn (string $key): string => __($key), $input->errors($languageCodes, $requirements));
+    $errors = array_map(static fn(string $key): string => __($key), $input->errors($languageCodes, $requirements));
 
     if ($errors === []) {
         try {
