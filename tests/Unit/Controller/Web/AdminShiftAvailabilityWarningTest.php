@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Tests\Unit\Controller\Web;
 
-use kintai\Core\Auth\PermissionService;
 use kintai\Core\Repositories\AvailabilityRepositoryInterface;
-use kintai\Core\Repositories\RoleAssignmentRepositoryInterface;
-use kintai\Core\Repositories\RoleRepositoryInterface;
 use kintai\Core\Repositories\ShiftRepositoryInterface;
 use kintai\Core\Repositories\ShiftTypeRepositoryInterface;
 use kintai\Core\Repositories\StoreRepositoryInterface;
@@ -71,7 +68,6 @@ final class AdminShiftAvailabilityWarningTest extends TestCase
             $this->createStub(UserShiftTypeRateRepositoryInterface::class),
             new AuditLogger(),
             $this->createStub(ShiftServiceInterface::class),
-            new PermissionService($this->createStub(RoleAssignmentRepositoryInterface::class), $this->createStub(RoleRepositoryInterface::class)),
             new ShiftWriter(
                 $this->shifts,
                 $this->createStub(ShiftTypeRepositoryInterface::class),

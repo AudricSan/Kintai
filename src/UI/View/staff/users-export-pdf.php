@@ -3,10 +3,10 @@
  * Template HTML for mPDF — Employee export (item 3).
  * Rendered standalone (no layout) : soit pour la génération PDF serveur,
  * soit directement comme aperçu navigateur (avec barre d'outils) quand
- * $downloadUrl est fourni — voir AdminUserController::exportUsersPdf() vs
+ * $downloadUrl est fourni — voir AdminUserExportController::exportUsersPdf() vs
  * exportUsersPdfDownload().
  *
- * @var array       $rows          Voir AdminUserController::usersForExport()
+ * @var array       $rows          Voir AdminUserExportController::usersForExport()
  * @var string      $generated_at
  * @var string|null $downloadUrl
  */

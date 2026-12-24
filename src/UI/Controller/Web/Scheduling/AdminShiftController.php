@@ -16,7 +16,6 @@ use kintai\Core\Repositories\UserRepositoryInterface;
 use kintai\Core\Repositories\UserShiftTypeRateRepositoryInterface;
 use kintai\Core\Request;
 use kintai\Core\Response;
-use kintai\Core\Auth\PermissionService;
 use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\ShiftWageCalculator;
 use kintai\Core\Services\ShiftWriter;
@@ -24,6 +23,7 @@ use kintai\UI\ViewRenderer;
 use kintai\UI\Controller\Web\HasAdminAccess;
 use kintai\Core\Services\ShiftServiceInterface;
 
+/** Shifts : liste, création, modification, suppression. Vues du planning et conflits : contrôleurs voisins. */
 final class AdminShiftController
 {
     use HasAdminAccess;
@@ -38,7 +38,6 @@ final class AdminShiftController
         private readonly UserShiftTypeRateRepositoryInterface $userRates,
         private readonly AuditLogger $auditLogger,
         private readonly ShiftServiceInterface $shiftService,
-        private readonly PermissionService $permissions,
         private readonly ShiftWriter $writer,
     ) {}
 
@@ -71,28 +70,40 @@ final class AdminShiftController
     }
 
     /**
-     * Réaffiche le formulaire de shift, valeurs saisies conservées, avec l'avertissement et ses deux boutons (Annuler,
-     * Forcer l'horaire).
+     * Formulaire de shift. Avec un avertissement (valeurs saisies conservées), il propose Annuler ou Forcer l'horaire.
      *
-     * @param array{code: string, message: string} $warning
+     * @param array{code: string, message: string}|null $warning
      */
-    private function shiftFormWithWarning(Request $request, string $mode, array $shift, array $warning): Response
+    private function shiftForm(Request $request, string $mode, array $shift, mixed $redirectTo, ?array $warning = null): Response
     {
         $managedIds = $this->managedIds($request);
-        $allUsers   = $managedIds !== null
-            ? array_values(array_filter($this->users->findAll(), fn($u) => in_array((int) $u['id'], $this->memberUserIds($managedIds), true)))
-            : array_values(array_filter($this->users->findAll(), fn($u) => empty($u['deleted_at'])));
+        $memberIds  = $managedIds !== null ? $this->memberUserIds($managedIds) : null;
+        $allUsers   = array_values(array_filter(
+            $this->users->findAll(),
+            fn($u) => $memberIds !== null ? in_array((int) $u['id'], $memberIds, true) : empty($u['deleted_at'])
+        ));
 
         return Response::html($this->view->render('scheduling.shifts-form', [
-            'title'                 => $mode === 'edit' ? 'Modifier le shift #' . $shift['id'] : 'Nouveau shift',
-            'mode'                  => $mode,
-            'shift'                 => $shift,
-            'all_users'             => $allUsers,
-            'all_stores'            => $this->availableStores($managedIds),
-            'all_types'             => $this->shiftTypesForManaged($managedIds),
-            'redirect_to'           => safe_redirect_path((string) $request->post('redirect_to', ''), ''),
-            'shift_warning'         => $warning['message'],
-        ], 'layout.app'));
+            'title'       => $mode === 'edit' ? 'Modifier le shift #' . $shift['id'] : 'Nouveau shift',
+            'mode'        => $mode,
+            'shift'       => $shift,
+            'all_users'   => $allUsers,
+            'all_stores'  => $this->availableStores($managedIds),
+            'all_types'   => $this->shiftTypesForManaged($managedIds),
+            'redirect_to' => safe_redirect_path((string) $redirectTo, ''),
+        ] + ($warning !== null ? ['shift_warning' => $warning['message']] : []), 'layout.app'));
+    }
+
+    /** Retour vers la page d'où vient la demande (redirect_to), sinon vers la liste des shifts. */
+    private function redirectAfter(Request $request, string $success, ?string $successOnReturn = null): Response
+    {
+        $redirectTo = safe_redirect_path((string) $request->post('redirect_to', ''), '');
+        if ($redirectTo !== '') {
+            $sep = str_contains($redirectTo, '?') ? '&' : '?';
+            return Response::redirect($redirectTo . $sep . 'success=' . ($successOnReturn ?? $success));
+        }
+
+        return Response::redirect($this->base() . '/admin/shifts?success=' . $success);
     }
 
     /** Champs du formulaire de shift tels que postés, pour le réafficher à l'identique. */
@@ -182,386 +193,11 @@ final class AdminShiftController
         ], 'layout.app'));
     }
 
-    /**
-     * GET /admin/shifts/calendar — vue calendrier mensuel.
-     * Paramètres : month (YYYY-MM), u[] (filtre user IDs), store_id
-     */
-    public function shiftsCalendar(Request $request): Response
-    {
-        $managedIds = $this->managedIds($request);
-
-        // Mois affiché
-        $monthParam = (string) ($request->query('month') ?? date('Y-m'));
-        if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
-            $monthParam = date('Y-m');
-        }
-        [$year, $month] = array_map('intval', explode('-', $monthParam));
-        $monthStart = sprintf('%04d-%02d-01', $year, $month);
-        $monthEnd   = date('Y-m-t', strtotime($monthStart));
-        $prevMonth  = date('Y-m', strtotime($monthStart . ' -1 month'));
-        $nextMonth  = date('Y-m', strtotime($monthStart . ' +1 month'));
-        $monthLabel = month_label($monthStart);
-
-        // Tous les membres accessibles (avec leur couleur)
-        $allMembers  = [];
-        $membersMap  = []; // uid → user row
-        $usersColour = []; // uid → color
-        foreach ($this->availableStores($managedIds) as $store) {
-            foreach ($this->storeUsers->findByStore((int) $store['id']) as $m) {
-                $uid = (int) $m['user_id'];
-                if (isset($membersMap[$uid])) { continue; }
-                $u = $this->users->findById($uid);
-                if (!$u || !empty($u['deleted_at']) || (int) ($u['is_active'] ?? 1) !== 1) { continue; }
-                $membersMap[$uid]  = $u;
-                $usersColour[$uid] = $u['color'] ?? '#6366f1';
-                $allMembers[]      = $u;
-            }
-        }
-        usort($allMembers, fn($a, $b) => strcmp(
-            strtolower($a['display_name'] ?? $a['email'] ?? ''),
-            strtolower($b['display_name'] ?? $b['email'] ?? '')
-        ));
-
-        // Filtre utilisateurs (GET u[]), limité aux membres accessibles. Un filtre qui n'en retient aucun affiche
-        // un calendrier vide, pas celui de tout le monde.
-        $requestedUids = array_map('intval', (array) ($request->query('u') ?? []));
-        $filterUids    = array_values(array_intersect($requestedUids, array_keys($membersMap)));
-        $activeUids    = $requestedUids !== [] ? $filterUids : array_keys($membersMap);
-
-        // Store filter (optionnel)
-        $filterStoreId = (int) ($request->query('store_id') ?? 0);
-        $storesMap     = [];
-        foreach ($this->availableStores($managedIds) as $s) {
-            $storesMap[(int) $s['id']] = $s['name'] ?? '';
-        }
-        if (!isset($storesMap[$filterStoreId])) {
-            $filterStoreId = 0;
-        }
-
-        // Jour de début de semaine (paramètre du store sélectionné ou premier accessible)
-        $wsdStore     = $filterStoreId > 0
-            ? $this->stores->findById($filterStoreId)
-            : ($this->availableStores($managedIds)[0] ?? null);
-        $weekStartDay = max(1, min(7, (int) ($wsdStore['week_start_day'] ?? 1)));
-
-        // Charger les shifts du mois pour les utilisateurs actifs via le service
-        $shiftsByDate = $this->shiftService->getCalendarData($activeUids, $monthStart, $monthEnd, $filterStoreId);
-        if ($managedIds !== null) {
-            // Un membre partagé peut aussi travailler dans un store que l'utilisateur ne gère pas.
-            $shiftsByDate = array_filter(array_map(
-                static fn(array $shifts): array => array_values(array_filter(
-                    $shifts,
-                    static fn(array $s): bool => in_array((int) ($s['store_id'] ?? 0), $managedIds, true)
-                )),
-                $shiftsByDate
-            ));
-        }
-
-        // Congés approuvés du mois pour les utilisateurs actifs
-        $timeoffByDate = $this->shiftService->getTimeoffForCalendar($activeUids, $monthStart, $monthEnd);
-
-        // Types de shift
-        $typesMap = $this->shiftService->getShiftTypesMap();
-
-        return Response::html($this->view->render('scheduling.shifts-calendar', [
-            'title'         => 'Calendrier',
-            'year'          => $year,
-            'month'         => $month,
-            'month_label'   => $monthLabel,
-            'month_start'   => $monthStart,
-            'month_end'     => $monthEnd,
-            'prev_month'    => $prevMonth,
-            'next_month'    => $nextMonth,
-            'today'         => date('Y-m-d'),
-            'shifts_by_date' => $shiftsByDate,
-            'timeoff_by_date' => $timeoffByDate,
-            'all_members'   => $allMembers,
-            'members_map'   => $membersMap,
-            'users_colour'  => $usersColour,
-            'filter_uids'   => $filterUids,
-            'types_map'     => $typesMap,
-            'stores_map'    => $storesMap,
-            'filter_store_id' => $filterStoreId,
-            'week_start_day'  => $weekStartDay,
-            'is_manager_view' => true,
-        ], 'layout.app'));
-    }
-
-    /**
-     * GET /admin/shifts/timeline — vue Timeline pour les managers/admins.
-     * Paramètres : store_id, start (Y-m-d), view (week|3days)
-     */
-    public function shiftsTimeline(Request $request): Response
-    {
-        $managedIds = $this->managedIds($request);
-        $today      = date('Y-m-d');
-
-        // Mode d'affichage
-        $viewMode = $request->query('view') ?? 'week';
-        if (!in_array($viewMode, ['week', '3days'], true)) { $viewMode = 'week'; }
-
-        // Plage de dates
-        $startParam = (string) ($request->query('start') ?? $today);
-        try {
-            $anchor = preg_match('/^\d{4}-\d{2}-\d{2}$/', $startParam)
-                ? new \DateTimeImmutable($startParam)
-                : new \DateTimeImmutable($today);
-        } catch (\Throwable) {
-            $anchor = new \DateTimeImmutable($today);
-        }
-
-        // Stores accessibles (nécessaire avant le calcul du week_start_day)
-        $availStores = $this->availableStores($managedIds);
-        $storesMap   = [];
-        foreach ($availStores as $s) {
-            $storesMap[(int) $s['id']] = $s['name'] ?? ('#' . $s['id']);
-        }
-
-        // Store sélectionné (par défaut : premier store accessible)
-        $filterStoreId = (int) ($request->query('store_id') ?? 0);
-        if ($filterStoreId === 0 && !empty($availStores)) {
-            $filterStoreId = (int) $availStores[0]['id'];
-        }
-        if ($filterStoreId > 0) {
-            try {
-                $this->assertStoreAccess($request, $filterStoreId);
-            } catch (ForbiddenException) {
-                $filterStoreId = 0;
-            }
-        }
-
-        // Jour de début de semaine selon le store sélectionné
-        $storeObjEarly = $filterStoreId > 0 ? $this->stores->findById($filterStoreId) : ($availStores[0] ?? null);
-        $weekStartDay  = max(1, min(7, (int) ($storeObjEarly['week_start_day'] ?? 1)));
-
-        // Plage de dates selon le mode et le jour de début de semaine
-        if ($viewMode === 'week') {
-            $firstDay  = \kintai\Core\Services\WeekRange::firstDay($anchor, $weekStartDay);
-            $numDays   = 7;
-        } else {
-            $firstDay = $anchor;
-            $numDays  = 3;
-        }
-
-        $days      = array_map(fn($i) => $firstDay->modify("+$i days"), range(0, $numDays - 1));
-        $lastDay   = $days[$numDays - 1];
-        $prevStart = $firstDay->modify("-{$numDays} days")->format('Y-m-d');
-        $nextStart = $firstDay->modify("+{$numDays} days")->format('Y-m-d');
-
-        // Membres du store (triés par nom)
-        // (comptes supprimés ou désactivés écartés : plus de « #90 » sans nom)
-        $memberIds = $filterStoreId > 0 ? $this->activeMemberIds($filterStoreId) : [];
-
-        // Map noms et couleurs
-        $usersMap    = $this->buildUsersMap();
-        $colorMap    = [];
-        foreach ($this->users->findAll() as $u) {
-            $colorMap[(int) $u['id']] = $u['color'] ?? null;
-        }
-        usort($memberIds, fn($a, $b) => strcmp($usersMap[$a] ?? '', $usersMap[$b] ?? ''));
-
-        // Types de shifts (tous les stores gérés)
-        $typesMap     = [];
-        $typeStoreIds = [];
-        foreach ($this->shiftTypesForManaged($managedIds) as $t) {
-            $tid = (int) $t['id'];
-            $typesMap[$tid]     = $t;
-            $typeStoreIds[$tid] = $this->shiftTypes->getStoreIds($tid);
-        }
-
-        // Shifts par date et utilisateur
-        $dateFrom         = $firstDay->format('Y-m-d');
-        $dateTo           = $lastDay->format('Y-m-d');
-        $shiftsByDateUser = [];
-        if ($filterStoreId > 0) {
-            foreach ($this->shifts->findByStore($filterStoreId) as $s) {
-                $d = $s['shift_date'] ?? '';
-                if ($d < $dateFrom || $d > $dateTo) { continue; }
-                $uid = (int) ($s['user_id'] ?? 0);
-                $shiftsByDateUser[$d][$uid][] = $s;
-            }
-        }
-
-        // Taux horaires et devise
-        $ratesMap    = [];
-        $currencyMap = [];
-        $storeObj    = $filterStoreId > 0 ? $this->stores->findById($filterStoreId) : null;
-        $currency      = strtoupper(trim($storeObj['currency'] ?? 'JPY'));
-        $currencyStyle = store_currency_style($storeObj);
-        foreach ($memberIds as $uid) {
-            $currencyMap[$uid] = $currency;
-            foreach ($this->userRates->findByUser($uid) as $r) {
-                $ratesMap[$uid][(int) $r['shift_type_id']] = (float) $r['hourly_rate'];
-            }
-        }
-
-        // ID de l'utilisateur courant (pour highlight éventuel)
-        $authUser = $request->getAttribute('auth_user');
-        $myUserId = (int) ($authUser['id'] ?? 0);
-
-        // Peut gérer les shifts du store affiché (Owner, ou RBAC accordant shifts.update sur ce
-        // store) — la vue défaut à true si cette clé n'est pas fournie (usage historique en dehors
-        // de ce contrôleur), donc omettre ce calcul exposait le bouton import/création et le détail
-        // des taux horaires à n'importe quel viewer, y compris un simple employé (shifts.view seul).
-        $canManage = !empty($authUser['is_admin'])
-            || $this->permissions->can($authUser, 'shifts.update', $filterStoreId > 0 ? $filterStoreId : null);
-
-        // Paramètres de planification du store (pour les alertes timeline)
-        $storeSettings = [
-            'min_staff_per_day'    => (int) ($storeObj['min_staff_per_day']    ?? 0),
-            'min_shift_minutes'    => (int) ($storeObj['min_shift_minutes']    ?? 0),
-            'max_shift_minutes'    => (int) ($storeObj['max_shift_minutes']    ?? 0),
-            'low_staff_hour_start' => (int) ($storeObj['low_staff_hour_start'] ?? -1),
-            'low_staff_hour_end'   => (int) ($storeObj['low_staff_hour_end']   ?? -1),
-        ];
-
-        return Response::html($this->view->render('scheduling.shifts-timeline', [
-            'title'               => 'Planning — Timeline',
-            'days'                => $days,
-            'period_mode'         => $viewMode,
-            'prev_start'          => $prevStart,
-            'next_start'          => $nextStart,
-            'shifts_by_date_user' => $shiftsByDateUser,
-            'all_user_ids'        => $memberIds,
-            'users_map'           => $usersMap,
-            'user_color_map'      => $colorMap,
-            'types_map'           => $typesMap,
-            'type_store_ids'      => $typeStoreIds,
-            'rates_map'           => $ratesMap,
-            'currency_map'        => $currencyMap,
-            'currency_symbol_style' => $currencyStyle,
-            'filter_store_id'     => $filterStoreId,
-            'stores_map'          => $storesMap,
-            'available_stores'    => $availStores,
-            'today'               => $today,
-            'my_user_id'          => $myUserId,
-            'can_manage'          => $canManage,
-            'store_settings'      => $storeSettings,
-            'week_start_day'      => $weekStartDay,
-            'all_users'           => array_values(array_filter($this->users->findAll(), fn($u) => empty($u['deleted_at']))),
-            'all_stores'          => $availStores,
-            'all_types'           => $this->shiftTypesForManaged($managedIds),
-        ], 'layout.app'));
-    }
-
-    /**
-     * GET /admin/shifts/timeline/print — Document d'impression autonome de la timeline.
-     * Accepte les mêmes paramètres que shiftsTimeline (store_id, start, view).
-     */
-    public function shiftsTimelinePrint(Request $request): Response
-    {
-        $managedIds = $this->managedIds($request);
-        $today      = date('Y-m-d');
-
-        $viewMode = $request->query('view') ?? 'week';
-        if (!in_array($viewMode, ['week', '3days'], true)) { $viewMode = 'week'; }
-
-        $startParam = (string) ($request->query('start') ?? $today);
-        try {
-            $anchor = preg_match('/^\d{4}-\d{2}-\d{2}$/', $startParam)
-                ? new \DateTimeImmutable($startParam)
-                : new \DateTimeImmutable($today);
-        } catch (\Throwable) {
-            $anchor = new \DateTimeImmutable($today);
-        }
-
-        $availStores = $this->availableStores($managedIds);
-        $storesMap   = [];
-        foreach ($availStores as $s) {
-            $storesMap[(int) $s['id']] = $s['name'] ?? ('#' . $s['id']);
-        }
-
-        $filterStoreId = (int) ($request->query('store_id') ?? 0);
-        if ($filterStoreId === 0 && !empty($availStores)) {
-            $filterStoreId = (int) $availStores[0]['id'];
-        }
-        if ($filterStoreId > 0) {
-            try {
-                $this->assertStoreAccess($request, $filterStoreId);
-            } catch (ForbiddenException) {
-                $filterStoreId = 0;
-            }
-        }
-
-        // Jour de début de semaine selon le store
-        $printStoreObj = $filterStoreId > 0 ? $this->stores->findById($filterStoreId) : ($availStores[0] ?? null);
-        $weekStartDay  = max(1, min(7, (int) ($printStoreObj['week_start_day'] ?? 1)));
-
-        if ($viewMode === 'week') {
-            $firstDay  = \kintai\Core\Services\WeekRange::firstDay($anchor, $weekStartDay);
-            $numDays   = 7;
-        } else {
-            $firstDay = $anchor;
-            $numDays  = 3;
-        }
-
-        $days    = array_map(fn($i) => $firstDay->modify("+$i days"), range(0, $numDays - 1));
-        $lastDay = $days[$numDays - 1];
-
-        $memberIds = $filterStoreId > 0 ? $this->activeMemberIds($filterStoreId) : [];
-
-        $usersMap = $this->buildUsersMap();
-        $colorMap = [];
-        foreach ($this->users->findAll() as $u) {
-            $colorMap[(int) $u['id']] = $u['color'] ?? null;
-        }
-        usort($memberIds, fn($a, $b) => strcmp($usersMap[$a] ?? '', $usersMap[$b] ?? ''));
-
-        $typesMap = [];
-        foreach ($this->shiftTypesForManaged($managedIds) as $t) {
-            $typesMap[(int) $t['id']] = $t;
-        }
-
-        $dateFrom         = $firstDay->format('Y-m-d');
-        $dateTo           = $lastDay->format('Y-m-d');
-        $shiftsByDateUser = [];
-        if ($filterStoreId > 0) {
-            foreach ($this->shifts->findByStore($filterStoreId) as $s) {
-                $d = $s['shift_date'] ?? '';
-                if ($d < $dateFrom || $d > $dateTo) { continue; }
-                $uid = (int) ($s['user_id'] ?? 0);
-                $shiftsByDateUser[$d][$uid][] = $s;
-            }
-        }
-
-        return Response::html($this->view->render('scheduling.shifts-timeline-print', [
-            'days'                => $days,
-            'period_mode'         => $viewMode,
-            'shifts_by_date_user' => $shiftsByDateUser,
-            'all_user_ids'        => $memberIds,
-            'users_map'           => $usersMap,
-            'user_color_map'      => $colorMap,
-            'types_map'           => $typesMap,
-            'filter_store_id'     => $filterStoreId,
-            'stores_map'          => $storesMap,
-            'today'               => $today,
-            'autoprint'           => $request->query('autoprint') === '1',
-            'showLegend'          => $request->query('legend') === '1',
-        ]));
-    }
-
     public function createShift(Request $request): Response
     {
-        $managedIds    = $this->managedIds($request);
-        $availStores   = $this->availableStores($managedIds);
-        $availStoreIds = array_map(fn($s) => (int) $s['id'], $availStores);
+        $shift = ['is_open' => $request->query('is_open') === '1' ? 1 : 0];
 
-        // Utilisateurs : membres des stores accessibles uniquement
-        $allUsers = $managedIds !== null
-            ? array_values(array_filter($this->users->findAll(), fn($u) => in_array((int) $u['id'], $this->memberUserIds($managedIds), true)))
-            : array_values(array_filter($this->users->findAll(), fn($u) => empty($u['deleted_at'])));
-
-        $redirectTo = safe_redirect_path((string) $request->query('redirect_to', ''), '');
-
-        return Response::html($this->view->render('scheduling.shifts-form', [
-            'title'       => 'Nouveau shift',
-            'mode'        => 'create',
-            'shift'       => ['is_open' => $request->query('is_open') === '1' ? 1 : 0],
-            'all_users'   => $allUsers,
-            'all_stores'  => $availStores,
-            'all_types'   => $this->shiftTypesForManaged($managedIds),
-            'redirect_to' => $redirectTo,
-        ], 'layout.app'));
+        return $this->shiftForm($request, 'create', $shift, $request->query('redirect_to', ''));
     }
 
     /**
@@ -634,7 +270,7 @@ final class AdminShiftController
         }
         $warning = $this->warningForced($request) ? null : $this->writer->warning($data);
         if ($warning !== null) {
-            return $this->shiftFormWithWarning($request, 'create', $this->postedShiftFields($request), $warning);
+            return $this->shiftForm($request, 'create', $this->postedShiftFields($request), $request->post('redirect_to', ''), $warning);
         }
 
         $saved = $this->writer->create($data);
@@ -646,13 +282,7 @@ final class AdminShiftController
             'end' => $data['end_time'],
         ], $storeId);
 
-        $redirectTo = safe_redirect_path((string) $request->post('redirect_to', ''), '');
-        if ($redirectTo !== '') {
-            $sep = str_contains($redirectTo, '?') ? '&' : '?';
-            return Response::redirect($redirectTo . $sep . 'success=created');
-        }
-
-        return Response::redirect($this->base() . '/admin/shifts?success=created');
+        return $this->redirectAfter($request, 'created');
     }
 
     public function editShift(Request $request): Response
@@ -663,22 +293,7 @@ final class AdminShiftController
         }
         $this->assertStoreAccess($request, (int) $shift['store_id']);
 
-        $managedIds = $this->managedIds($request);
-        $allUsers   = $managedIds !== null
-            ? array_values(array_filter($this->users->findAll(), fn($u) => in_array((int) $u['id'], $this->memberUserIds($managedIds), true)))
-            : array_values(array_filter($this->users->findAll(), fn($u) => empty($u['deleted_at'])));
-
-        $redirectTo = safe_redirect_path((string) $request->query('redirect_to', ''), '');
-
-        return Response::html($this->view->render('scheduling.shifts-form', [
-            'title'       => 'Modifier le shift #' . $shift['id'],
-            'mode'        => 'edit',
-            'shift'       => $shift,
-            'all_users'   => $allUsers,
-            'all_stores'  => $this->availableStores($managedIds),
-            'all_types'   => $this->shiftTypesForManaged($managedIds),
-            'redirect_to' => $redirectTo,
-        ], 'layout.app'));
+        return $this->shiftForm($request, 'edit', $shift, $request->query('redirect_to', ''));
     }
 
     public function updateShift(Request $request): Response
@@ -728,20 +343,14 @@ final class AdminShiftController
         }
         $warning = $this->warningForced($request) ? null : $this->writer->warning($target, $shift);
         if ($warning !== null) {
-            return $this->shiftFormWithWarning($request, 'edit', array_merge($shift, $this->postedShiftFields($request)), $warning);
+            return $this->shiftForm($request, 'edit', array_merge($shift, $this->postedShiftFields($request)), $request->post('redirect_to', ''), $warning);
         }
 
         $saved = $this->writer->update($shift, $changes, $this->actorId($request));
 
         $this->auditLogger->logUpdate($request, 'shift.updated', 'shift', (int) $shift['id'], $shift, $saved, [], $newStoreId);
 
-        $redirectTo = safe_redirect_path((string) $request->post('redirect_to', ''), '');
-        if ($redirectTo !== '') {
-            $sep = str_contains($redirectTo, '?') ? '&' : '?';
-            return Response::redirect($redirectTo . $sep . 'success=updated');
-        }
-
-        return Response::redirect($this->base() . '/admin/shifts?success=updated');
+        return $this->redirectAfter($request, 'updated');
     }
 
     private function actorId(Request $request): ?int
@@ -761,12 +370,7 @@ final class AdminShiftController
             'shift_date' => $shift['shift_date'] ?? null,
         ], $shift ? (int) $shift['store_id'] : null);
 
-        $redirectTo = safe_redirect_path((string) $request->post('redirect_to', ''), '');
-        if ($redirectTo !== '') {
-            $sep = str_contains($redirectTo, '?') ? '&' : '?';
-            return Response::redirect($redirectTo . $sep . 'success=conflict_resolved');
-        }
-        return Response::redirect($this->base() . '/admin/shifts?success=deleted');
+        return $this->redirectAfter($request, 'deleted', 'conflict_resolved');
     }
 
     /**
@@ -863,279 +467,6 @@ final class AdminShiftController
         ], $storeId);
 
         return Response::json($saved, 201);
-    }
-
-    /**
-     * GET /admin/shifts/conflicts — détecte les chevauchements de shifts par employé.
-     */
-    public function shiftConflicts(Request $request): Response
-    {
-        $managedIds = $this->managedIds($request);
-        $usersMap   = $this->buildUsersMap();
-
-        $filterStoreId = (int) ($request->query('store_id') ?? 0);
-        $filterMonth   = $request->query('month') ?? '';
-        if (!preg_match('/^\d{4}-\d{2}$/', $filterMonth)) { $filterMonth = ''; }
-
-        // Avec un mois, seule sa plage est lue en base ; sans mois, tout l'historique reste nécessaire.
-        $allShifts = $filterMonth !== ''
-            ? $this->shifts->findBetween($managedIds, $filterMonth . '-01', date('Y-m-t', strtotime($filterMonth . '-01')))
-            : $this->filterByStore($this->shifts->findAll(), $managedIds);
-
-        if ($filterStoreId > 0) {
-            $allShifts = array_values(array_filter(
-                $allShifts,
-                fn($s) => (int) ($s['store_id'] ?? 0) === $filterStoreId
-            ));
-        }
-
-        if ($filterMonth !== '') {
-            $mStart    = $filterMonth . '-01';
-            $mEnd      = date('Y-m-t', strtotime($mStart));
-            $allShifts = array_values(array_filter(
-                $allShifts,
-                fn($s) => ($s['shift_date'] ?? '') >= $mStart && ($s['shift_date'] ?? '') <= $mEnd
-            ));
-        }
-
-        // Détection des conflits par employé (chevauchements temporels)
-        $byUser = [];
-        foreach ($allShifts as $s) {
-            $uid = (int) ($s['user_id'] ?? 0);
-            if ($uid > 0) { $byUser[$uid][] = $s; }
-        }
-
-        $conflicts = [];
-        foreach ($byUser as $userId => $userShifts) {
-            usort($userShifts, fn($a, $b) => strcmp(
-                ($a['shift_date'] ?? '') . ($a['start_time'] ?? ''),
-                ($b['shift_date'] ?? '') . ($b['start_time'] ?? '')
-            ));
-
-            $n = count($userShifts);
-            for ($i = 0; $i < $n; $i++) {
-                $a      = $userShifts[$i];
-                $startA = strtotime(($a['shift_date'] ?? '') . ' ' . ($a['start_time'] ?? '00:00'));
-                $endA   = !empty($a['cross_midnight'])
-                    ? strtotime(date('Y-m-d', strtotime(($a['shift_date'] ?? '') . ' +1 day')) . ' ' . ($a['end_time'] ?? '00:00'))
-                    : strtotime(($a['shift_date'] ?? '') . ' ' . ($a['end_time'] ?? '00:00'));
-
-                for ($j = $i + 1; $j < $n; $j++) {
-                    $b      = $userShifts[$j];
-                    $startB = strtotime(($b['shift_date'] ?? '') . ' ' . ($b['start_time'] ?? '00:00'));
-                    if ($startB >= $endA) { break; } // plus de chevauchement possible
-                    $endB = !empty($b['cross_midnight'])
-                        ? strtotime(date('Y-m-d', strtotime(($b['shift_date'] ?? '') . ' +1 day')) . ' ' . ($b['end_time'] ?? '00:00'))
-                        : strtotime(($b['shift_date'] ?? '') . ' ' . ($b['end_time'] ?? '00:00'));
-
-                    if ($startA < $endB && $startB < $endA) {
-                        $overlapMin = (int) ((min($endA, $endB) - max($startA, $startB)) / 60);
-                        $conflicts[] = [
-                            'user_id'         => $userId,
-                            'shift_a'         => $a,
-                            'shift_b'         => $b,
-                            'overlap_minutes' => $overlapMin,
-                        ];
-                    }
-                }
-            }
-        }
-
-        // Plus récent en premier
-        usort($conflicts, fn($a, $b) => strcmp(
-            $b['shift_a']['shift_date'] ?? '',
-            $a['shift_a']['shift_date'] ?? ''
-        ));
-
-        $storesMap    = [];
-        $storesMinMap = []; // store_id → min_shift_minutes (0 = non configuré)
-        foreach ($this->availableStores($managedIds) as $s) {
-            $sid                = (int) $s['id'];
-            $storesMap[$sid]    = $s['name'] ?? '#' . $sid;
-            $storesMinMap[$sid] = (int) ($s['min_shift_minutes'] ?? 0);
-        }
-
-        $typesMap = [];
-        foreach ($this->shiftTypes->findAll() as $t) {
-            $typesMap[(int) $t['id']] = $t;
-        }
-
-        // Shifts trop courts : durée < min_shift_minutes du store (si paramètre > 0)
-        $tooShort = [];
-        foreach ($allShifts as $s) {
-            $sid = (int) ($s['store_id'] ?? 0);
-            $min = $storesMinMap[$sid] ?? 0;
-            if ($min <= 0) { continue; }
-            $dur = (int) ($s['duration_minutes'] ?? 0);
-            if ($dur > 0 && $dur < $min) {
-                $tooShort[] = $s;
-            }
-        }
-        usort($tooShort, fn($a, $b) => strcmp(
-            ($b['shift_date'] ?? ''),
-            ($a['shift_date'] ?? '')
-        ));
-
-        return Response::html($this->view->render('scheduling.shifts-conflicts', [
-            'title'           => __('shift_conflicts_title'),
-            'conflicts'       => $conflicts,
-            'too_short'       => $tooShort,
-            'stores_min_map'  => $storesMinMap,
-            'users_map'       => $usersMap,
-            'stores_map'      => $storesMap,
-            'types_map'       => $typesMap,
-            'filter_store_id' => $filterStoreId,
-            'filter_month'    => $filterMonth,
-        ], 'layout.app'));
-    }
-
-    /**
-     * POST /admin/shifts/conflicts/resolve-newer
-     * Conserve le shift le plus récent (ID le plus élevé) et supprime l'ancien.
-     *   - Mode unitaire : id_keep + id_delete
-     *   - Mode vrac     : bulk=1 + month (YYYY-MM) [+ store_id]
-     */
-    public function resolveNewerConflict(Request $request): Response
-    {
-        $managedIds = $this->managedIds($request);
-        $bulk       = $request->post('bulk') === '1';
-        $month      = trim($request->post('month', ''));
-        $storeId    = (int) $request->post('store_id', 0);
-
-        if (!$bulk) {
-            // --- Mode unitaire ---
-            $idKeep   = (int) $request->post('id_keep',   0);
-            $idDelete = (int) $request->post('id_delete', 0);
-            if ($idKeep <= 0 || $idDelete <= 0) {
-                return Response::redirect($this->base() . '/admin/shifts/conflicts');
-            }
-
-            $shiftKeep   = $this->shifts->findById($idKeep);
-            $shiftDelete = $this->shifts->findById($idDelete);
-            if ($shiftKeep) {   $this->assertStoreAccess($request, (int) $shiftKeep['store_id']); }
-            if ($shiftDelete) { $this->assertStoreAccess($request, (int) $shiftDelete['store_id']); }
-
-            // L'un des deux a déjà disparu (double clic, page restée ouverte) : il n'y a plus de conflit à résoudre.
-            if ($shiftKeep !== null && $shiftDelete !== null) {
-                // Seule la suppression d'un shift réellement en conflit avec celui qu'on garde est permise : sinon la
-                // route (shifts.update) servait à supprimer n'importe quel shift de ses magasins.
-                if ($idKeep === $idDelete || !self::shiftsOverlap($shiftKeep, $shiftDelete)) {
-                    throw new ForbiddenException(__('error_shifts_not_in_conflict'));
-                }
-                $this->writer->delete($shiftDelete);
-                $this->auditLogger->logUpdate($request, 'shift.conflict_resolved', 'shift', $idKeep, $shiftDelete, $shiftKeep, ['kept_id' => $idKeep, 'deleted_id' => $idDelete], (int) $shiftKeep['store_id']);
-            }
-
-            $qs = http_build_query(array_filter([
-                'month'    => $month ?: null,
-                'store_id' => $storeId ?: null,
-                'success'  => 'conflict_resolved',
-            ], fn($v) => $v !== null));
-            return Response::redirect($this->base() . '/admin/shifts/conflicts?' . $qs);
-        }
-
-        // --- Mode vrac : résoudre tous les conflits du mois ---
-        if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
-            return Response::redirect($this->base() . '/admin/shifts/conflicts');
-        }
-
-        $mStart    = $month . '-01';
-        $mEnd      = date('Y-m-t', strtotime($mStart));
-        $allShifts = $this->shifts->findBetween($managedIds, $mStart, $mEnd);
-
-        if ($storeId > 0) {
-            $allShifts = array_values(array_filter(
-                $allShifts,
-                fn($s) => (int) ($s['store_id'] ?? 0) === $storeId
-            ));
-        }
-        $allShifts = array_values(array_filter(
-            $allShifts,
-            fn($s) => ($s['shift_date'] ?? '') >= $mStart && ($s['shift_date'] ?? '') <= $mEnd
-        ));
-
-        $byUser = [];
-        foreach ($allShifts as $s) {
-            $uid = (int) ($s['user_id'] ?? 0);
-            if ($uid > 0) { $byUser[$uid][] = $s; }
-        }
-
-        $toDelete = [];
-        foreach ($byUser as $userShifts) {
-            usort($userShifts, fn($a, $b) => strcmp(
-                ($a['shift_date'] ?? '') . ($a['start_time'] ?? ''),
-                ($b['shift_date'] ?? '') . ($b['start_time'] ?? '')
-            ));
-            $n = count($userShifts);
-            for ($i = 0; $i < $n; $i++) {
-                $a      = $userShifts[$i];
-                $startA = strtotime(($a['shift_date'] ?? '') . ' ' . ($a['start_time'] ?? '00:00'));
-                $endA   = !empty($a['cross_midnight'])
-                    ? strtotime(date('Y-m-d', strtotime(($a['shift_date'] ?? '') . ' +1 day')) . ' ' . ($a['end_time'] ?? '00:00'))
-                    : strtotime(($a['shift_date'] ?? '') . ' ' . ($a['end_time'] ?? '00:00'));
-
-                for ($j = $i + 1; $j < $n; $j++) {
-                    $b      = $userShifts[$j];
-                    $startB = strtotime(($b['shift_date'] ?? '') . ' ' . ($b['start_time'] ?? '00:00'));
-                    if ($startB >= $endA) { break; }
-                    $endB = !empty($b['cross_midnight'])
-                        ? strtotime(date('Y-m-d', strtotime(($b['shift_date'] ?? '') . ' +1 day')) . ' ' . ($b['end_time'] ?? '00:00'))
-                        : strtotime(($b['shift_date'] ?? '') . ' ' . ($b['end_time'] ?? '00:00'));
-
-                    if ($startA < $endB && $startB < $endA) {
-                        // Garder le plus récent (ID le plus élevé), supprimer l'ancien
-                        $idOlder = min((int) $a['id'], (int) $b['id']);
-                        $toDelete[$idOlder] = true;
-                    }
-                }
-            }
-        }
-
-        $deleted = 0;
-        $deletedShifts = [];
-        foreach (array_keys($toDelete) as $idDel) {
-            $shift = $this->shifts->findById($idDel);
-            if (!$shift) { continue; }
-            $deletedShifts[] = $shift;
-            $this->writer->delete($shift);
-            $deleted++;
-        }
-
-        $this->auditLogger->logUpdate($request, 'shift.bulk_conflict_resolved', 'shift', null, $deletedShifts, [], [
-            'month' => $month,
-            'store_id' => $storeId,
-        ], $storeId ?: null);
-
-        $qs = http_build_query(array_filter([
-            'month'    => $month,
-            'store_id' => $storeId ?: null,
-            'success'  => 'conflicts_resolved',
-            'count'    => $deleted,
-        ], fn($v) => $v !== null && $v !== 0));
-        return Response::redirect($this->base() . '/admin/shifts/conflicts?' . $qs);
-    }
-
-    /**
-     * Même règle que la page des conflits : deux shifts d'un même employé dont les plages horaires se chevauchent
-     * (un shift qui passe minuit se termine le lendemain).
-     */
-    private static function shiftsOverlap(array $a, array $b): bool
-    {
-        $userA = (int) ($a['user_id'] ?? 0);
-        if ($userA <= 0 || $userA !== (int) ($b['user_id'] ?? 0)) {
-            return false;
-        }
-        $range = static function (array $s): array {
-            $date  = (string) ($s['shift_date'] ?? '');
-            $start = strtotime($date . ' ' . ($s['start_time'] ?? '00:00'));
-            $end   = !empty($s['cross_midnight'])
-                ? strtotime(date('Y-m-d', strtotime($date . ' +1 day')) . ' ' . ($s['end_time'] ?? '00:00'))
-                : strtotime($date . ' ' . ($s['end_time'] ?? '00:00'));
-            return [$start, $end];
-        };
-        [$startA, $endA] = $range($a);
-        [$startB, $endB] = $range($b);
-        return $startA < $endB && $startB < $endA;
     }
 
     /**

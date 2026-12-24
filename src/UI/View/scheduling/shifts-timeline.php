@@ -28,7 +28,7 @@ use kintai\UI\Utils\TimelineHelpers;
 /** @var string|null          $page_heading        titre de page (défaut : "Planning") */
 /** @var bool                 $show_request_swap   afficher le bouton "demander un échange" (contexte employé) */
 
-// Défaut à false (pas à true) : cette vue est partagée entre AdminShiftController et
+// Défaut à false (pas à true) : cette vue est partagée entre AdminShiftPlanningController et
 // EmployeeController, tous deux passent désormais explicitement can_manage — un futur appelant
 // qui oublierait de le faire ne doit pas exposer accidentellement les taux horaires ni les
 // actions d'écriture (import/création/glisser-déposer) à un simple employé.

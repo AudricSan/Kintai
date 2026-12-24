@@ -10,7 +10,6 @@ use kintai\Core\Auth\OwnerGuard;
 use kintai\Core\Auth\PermissionService;
 use kintai\Core\Container;
 use kintai\Core\Repositories\ApiTokenRepositoryInterface;
-use kintai\Core\Repositories\AppSettingsRepositoryInterface;
 use kintai\Core\Repositories\LogRepositoryInterface;
 use kintai\Core\Repositories\RememberTokenRepositoryInterface;
 use kintai\Core\Repositories\RoleAssignmentRepositoryInterface;
@@ -23,9 +22,8 @@ use kintai\Core\Repositories\UserRepositoryInterface;
 use kintai\Core\Repositories\UserShiftTypeRateRepositoryInterface;
 use kintai\Core\Request;
 use kintai\Core\Services\AuditLogger;
-use kintai\Core\Services\LicenseClientService;
+use kintai\Core\Services\EmployeeDirectory;
 use kintai\Core\Services\Log;
-use kintai\Core\Services\PlanLimitService;
 use kintai\Core\Services\RoleAssignmentSyncService;
 use kintai\UI\Controller\Web\Staff\AdminUserController;
 use kintai\UI\ViewRenderer;
@@ -91,12 +89,8 @@ final class AdminUserControllerCredentialRevocationTest extends TestCase
             new AuditLogger(),
             new RoleAssignmentSyncService($roles, $roleAssignments),
             new PermissionService($roleAssignments, $roles),
-            new PlanLimitService(
-                $stores,
-                $this->users,
-                new LicenseClientService($this->createStub(AppSettingsRepositoryInterface::class), ['base_url' => '', 'api_key' => '']),
-            ),
             new OwnerGuard(new PermissionService($roleAssignments, $roles), $this->users),
+            new EmployeeDirectory($this->users, $this->createStub(StoreUserRepositoryInterface::class), new PermissionService($roleAssignments, $roles)),
             new CredentialRevoker($this->remember, $this->api),
             new UserAnonymizer(
                 $this->users,
