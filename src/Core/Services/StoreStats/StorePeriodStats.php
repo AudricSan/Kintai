@@ -446,7 +446,7 @@ final class StorePeriodStats
     /** @return array<string, int|float> « année-semaine » => somme */
     private static function byWeek(array $shifts, \Closure $value): array
     {
-        $sums = ShiftMetrics::sumBy($shifts, static fn(array $s): string => date('Y-W', strtotime($s['shift_date'])), $value);
+        $sums = ShiftMetrics::sumBy($shifts, static fn(array $s): string => ShiftMetrics::isoWeek($s['shift_date']), $value);
         ksort($sums);
 
         return $sums;

@@ -35,7 +35,8 @@ final class ShiftMetrics
     {
         $runs = [];
         foreach ($days as $i => $day) {
-            if ($i > 0 && (strtotime($day) - strtotime($days[$i - 1])) / 86400 == 1) {
+            // Arrondi : un jour de changement d'heure dure 23 ou 25 heures.
+            if ($i > 0 && (int) round((strtotime($day) - strtotime($days[$i - 1])) / 86400) === 1) {
                 $runs[count($runs) - 1]++;
             } else {
                 $runs[] = 1;
@@ -43,6 +44,12 @@ final class ShiftMetrics
         }
 
         return $runs;
+    }
+
+    /** Semaine ISO « année-semaine ». L'année est celle de la semaine : le 1er janvier 2027 est en 2026-53. */
+    public static function isoWeek(string $day): string
+    {
+        return date('o-W', strtotime($day));
     }
 
     /** Jours couverts par une absence, bornes incluses (au moins un). */

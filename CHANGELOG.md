@@ -34,6 +34,7 @@ All notable changes to Kintai are documented here.
 - Documentation: the French and Japanese READMEs match the English one again, and links to pages that moved to the wiki are repaired.
 
 ### Fixed
+- Store statistics, dates: the days around New Year stay in the right week (1 January 2027 was filed under `2027-53`). On the 29th to 31st, the 12-month chart no longer skips months, and the home page compares payroll with the previous month instead of the current one. A clock change no longer breaks a run of consecutive working days.
 - Shifts: the web forms, drag and drop and the Excel import now refuse impossible dates and times instead of saving them. An import row with an unreadable time is skipped.
 - Backups: a backup that could not be written completely (full disk, locked or unreadable file) is now reported as a failure and its archive deleted, instead of being announced as successful. The database is copied through SQLite or a MySQL snapshot, so a write in progress can no longer end up half-saved. A data reset is refused when its backup fails.
 - Backups: restoring checks the archive before touching anything (readable, contains a sound database, same database type), runs in maintenance mode, and keeps the current data if it fails: single transaction on SQLite, automatic return to the previous database on MySQL, and uploaded files put back in both cases. Tables created since the backup are removed. SQLite instances with a custom database path are now backed up and restored from that path.

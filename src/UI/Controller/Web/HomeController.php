@@ -21,6 +21,7 @@ use kintai\Core\Response;
 use kintai\Core\Services\DashboardAlertService;
 use kintai\Core\Services\DashboardLayoutResolver;
 use kintai\Core\Services\ShiftWageCalculator;
+use kintai\Core\Services\MonthRange;
 use kintai\Core\Services\StoreStatsServiceInterface;
 use kintai\UI\ViewRenderer;
 
@@ -371,8 +372,7 @@ final class HomeController
         ksort($costByMonth);
         $trend = array_slice($costByMonth, -6, 6, true);
 
-        $currentMonthKey = date('Y-m');
-        $prevMonthKey    = date('Y-m', strtotime('-1 month'));
+        [$prevMonthKey, $currentMonthKey] = MonthRange::last(date('Y-m-d'), 2);
         $currentCost     = $costByMonth[$currentMonthKey] ?? 0.0;
         $prevCost        = $costByMonth[$prevMonthKey] ?? 0.0;
 

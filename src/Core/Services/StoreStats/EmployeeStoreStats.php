@@ -6,6 +6,7 @@ namespace kintai\Core\Services\StoreStats;
 
 use kintai\Core\Extension\Absences;
 use kintai\Core\Extension\Swaps;
+use kintai\Core\Services\MonthRange;
 use kintai\Core\Services\RoleAssignmentSyncService;
 use kintai\Core\Services\ShiftWageCalculator;
 
@@ -207,10 +208,7 @@ final class EmployeeStoreStats
     /** @return array<string, float> heures prévues des 12 derniers mois, mois vides compris */
     private static function lastTwelveMonths(array $shifts): array
     {
-        $months = [];
-        for ($i = 11; $i >= 0; $i--) {
-            $months[date('Y-m', strtotime("-{$i} months"))] = 0.0;
-        }
+        $months = array_fill_keys(MonthRange::last(date('Y-m-d'), 12), 0.0);
         foreach ($shifts as $s) {
             $month = substr($s['shift_date'], 0, 7);
             if (isset($months[$month])) {
