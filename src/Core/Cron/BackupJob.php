@@ -60,7 +60,7 @@ final class BackupJob implements CronJobInterface
                 'filename' => $result['filename'],
                 'size'     => $result['size'],
             ]);
-        } catch (\RuntimeException $e) {
+        } catch (\Throwable $e) {
             // Mémorisé pour SystemNotificationService (notification « backup_failed » aux Owners).
             $this->settings->setMany([SystemNotificationService::BACKUP_FAILURE_KEY => date('Y-m-d H:i:s')]);
             return Response::json([

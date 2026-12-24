@@ -469,6 +469,8 @@ final class BackupControllerTest extends TestCase
         $container->instance(\kintai\Core\Repositories\LogRepositoryInterface::class, $logs);
         \kintai\Core\Services\Log::setContainer($container);
 
+        // Une sauvegarde sans aucune table est refusée à la restauration.
+        Capsule::connection()->unprepared('CREATE TABLE users (id INTEGER PRIMARY KEY)');
         $controller = $this->makeController();
         $created = $controller->create($this->requestAs(true));
         $filename = urldecode(substr($this->locationOf($created), strlen('/admin/backup?success=created_')));
@@ -487,6 +489,31 @@ final class BackupControllerTest extends TestCase
         $this->assertStringContainsString('success=restored', $this->locationOf($response));
 
         \kintai\Core\Services\Log::reset();
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function maintenanceStates(): array
+    {
+        return ['maintenance déjà active' => ['1', '1'], 'maintenance inactive' => ['0', '0']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('maintenanceStates')]
+    public function testRestoreRunsInMaintenanceModeThenPutsItBackEvenOnFailure(string $before, string $after): void
+    {
+        $values = [];
+        $repo   = $this->createStub(AppSettingsRepositoryInterface::class);
+        $repo->method('all')->willReturn(['maintenance_mode_enabled' => $before]);
+        $repo->method('setMany')->willReturnCallback(function (array $settings) use (&$values): void {
+            $values[] = $settings['maintenance_mode_enabled'];
+        });
+        $this->settings = new AppSettingsService($repo);
+
+        $_POST = ['filename' => 'backup_absent.zip'];
+        $response = $this->makeController()->restore($this->requestAs(true));
+        $_POST = [];
+
+        $this->assertStringContainsString('success=error_failed', $this->locationOf($response));
+        $this->assertSame(['1', $after], $values);
     }
 
     public function testDeleteLogsBackupDeletedAction(): void

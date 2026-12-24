@@ -21,6 +21,10 @@ final class BackupService
         $this->capsule = $capsule;
     }
 
+    /**
+     * Sauvegarde complète (base et fichiers envoyés). Lève une exception si l'archive est incomplète : une sauvegarde
+     * annoncée comme réussie doit pouvoir être restaurée.
+     */
     public function create(?string $note = null): array
     {
         $this->ensureBackupDir();
@@ -31,32 +35,39 @@ final class BackupService
         $filename = "backup_{$timestamp}.zip";
         $filepath = $this->backupDir . '/' . $filename;
         $driver = $this->getDriver();
-
-        $zip = new \ZipArchive();
-        $res = $zip->open($filepath, \ZipArchive::CREATE);
-        if ($res !== true) {
-            throw new \RuntimeException("Impossible de créer l'archive de backup (code $res).");
-        }
-
-        if ($driver === 'sqlite' && file_exists($this->dbPath)) {
-            $zip->addFile($this->dbPath, 'database.sqlite');
-        } elseif ($driver === 'mysql') {
-            $sql = $this->dumpMysql();
-            $zip->addFromString('database.sql', $sql);
-        }
-
         $metadata = [
             'created_at' => date('Y-m-d H:i:s'),
             'note'       => $note ?? '',
             'driver'     => $driver,
         ];
-        $zip->addFromString('backup.json', json_encode($metadata, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        // La copie de la base doit exister jusqu'à la fermeture de l'archive : c'est là que les fichiers sont lus.
+        $snapshot = $this->backupDir . '/.snapshot_' . bin2hex(random_bytes(4)) . '.sqlite';
 
-        if (is_dir($this->uploadsBase)) {
-            $this->zipDir($zip, $this->uploadsBase, 'uploads');
+        $zip = $this->openArchive($filepath);
+        try {
+            if ($driver === 'mysql') {
+                $entry = 'database.sql';
+                $zip->addFromString($entry, $this->dumpMysql());
+            } else {
+                $entry = 'database.sqlite';
+                SqliteSnapshot::export($this->sqlitePdo(), $snapshot);
+                $this->addFile($zip, $snapshot, $entry);
+            }
+            $zip->addFromString('backup.json', json_encode($metadata, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+            if (is_dir($this->uploadsBase)) {
+                $this->zipDir($zip, $this->uploadsBase, 'uploads');
+            }
+
+            $this->closeArchive($zip, $filepath, [$entry, 'backup.json']);
+        } catch (\Throwable $e) {
+            $this->discardArchive($zip, $filepath);
+            throw $e;
+        } finally {
+            if (is_file($snapshot)) {
+                unlink($snapshot);
+            }
         }
-
-        $zip->close();
 
         return [
             'filename'   => $filename,
@@ -87,6 +98,10 @@ final class BackupService
         return $deleted;
     }
 
+    /**
+     * Restaure une sauvegarde. Tout est vérifié avant de toucher aux données, puis l'état actuel est sauvegardé : si la
+     * suite échoue, il est remis en place.
+     */
     public function restore(string $filename): bool
     {
         $filepath = $this->getPath($filename);
@@ -94,33 +109,37 @@ final class BackupService
             throw new \RuntimeException("Le fichier de backup '$filename' n'existe pas.");
         }
 
-        $this->create('[auto] Backup pré-restauration — ' . $filename);
-
-        $zip = new \ZipArchive();
-        if ($zip->open($filepath) !== true) {
-            throw new \RuntimeException("Impossible d'ouvrir l'archive '$filename'.");
-        }
-
         $tmpDir = $this->backupDir . '/.restore_' . bin2hex(random_bytes(4));
-        mkdir($tmpDir, 0755, true);
-        $zip->extractTo($tmpDir);
-        $zip->close();
+        try {
+            $this->extract($filepath, $tmpDir);
+            $driver   = $this->getDriver();
+            $database = $tmpDir . ($driver === 'mysql' ? '/database.sql' : '/database.sqlite');
+            $this->assertRestorable($tmpDir, $driver, $database);
 
-        $meta = $this->readBackupMeta($tmpDir);
-        $driver = $meta['driver'] ?? 'sqlite';
+            $before = $this->create('[auto] Backup pré-restauration — ' . $filename);
 
-        if ($driver === 'sqlite' && file_exists($tmpDir . '/database.sqlite')) {
-            copy($tmpDir . '/database.sqlite', $this->dbPath);
-        } elseif ($driver === 'mysql' && file_exists($tmpDir . '/database.sql')) {
-            $this->restoreMysql($tmpDir . '/database.sql');
+            $mysqlTouched = false;
+            try {
+                if (is_dir($tmpDir . '/uploads')) {
+                    $this->recurseCopy($tmpDir . '/uploads', $this->uploadsBase);
+                }
+                if ($driver === 'mysql') {
+                    $mysqlTouched = true;
+                    $this->restoreMysql($database);
+                } else {
+                    SqliteSnapshot::import($this->sqlitePdo(), $database);
+                }
+            } catch (\Throwable $e) {
+                try {
+                    $this->rollBack($before, $tmpDir . '/before', $mysqlTouched);
+                } catch (\Throwable) {
+                    throw new \RuntimeException(__('backup_error_rollback_failed', ['file' => $before['filename'], 'reason' => $e->getMessage()]), 0, $e);
+                }
+                throw new \RuntimeException(__('backup_error_restore_rolled_back', ['reason' => $e->getMessage()]), 0, $e);
+            }
+        } finally {
+            $this->recurseRemove($tmpDir);
         }
-
-        $uploadsTarget = $this->uploadsBase;
-        if (is_dir($tmpDir . '/uploads')) {
-            $this->recurseCopy($tmpDir . '/uploads', $uploadsTarget);
-        }
-
-        $this->recurseRemove($tmpDir);
 
         return true;
     }
@@ -209,11 +228,7 @@ final class BackupService
         $filename = "code_{$safeLabel}_{$timestamp}.zip";
         $filepath = $this->backupDir . '/' . $filename;
 
-        $zip = new \ZipArchive();
-        $res = $zip->open($filepath, \ZipArchive::CREATE);
-        if ($res !== true) {
-            throw new \RuntimeException("Impossible de créer le snapshot de code (code $res).");
-        }
+        $zip = $this->openArchive($filepath);
 
         $excluded = ['storage', 'vendor', '.git'];
         $filter = new \RecursiveCallbackFilterIterator(
@@ -227,18 +242,132 @@ final class BackupService
             }
         );
         $iterator = new \RecursiveIteratorIterator($filter, \RecursiveIteratorIterator::SELF_FIRST);
-        foreach ($iterator as $item) {
-            $relative = str_replace('\\', '/', $iterator->getSubPathname());
-            if ($item->isDir()) {
-                $zip->addEmptyDir($relative);
-            } else {
-                $zip->addFile($item->getRealPath(), $relative);
+        try {
+            foreach ($iterator as $item) {
+                $relative = str_replace('\\', '/', $iterator->getSubPathname());
+                if ($item->isDir()) {
+                    $zip->addEmptyDir($relative);
+                } else {
+                    $this->addFile($zip, $item->getPathname(), $relative);
+                }
             }
+            $this->closeArchive($zip, $filepath, []);
+        } catch (\Throwable $e) {
+            $this->discardArchive($zip, $filepath);
+            throw $e;
         }
 
-        $zip->close();
-
         return $filepath;
+    }
+
+    private function openArchive(string $filepath): \ZipArchive
+    {
+        $zip = new \ZipArchive();
+        $res = $zip->open($filepath, \ZipArchive::CREATE);
+        if ($res !== true) {
+            throw new \RuntimeException(__('backup_error_archive_not_written', ['reason' => 'code ' . $res]));
+        }
+        return $zip;
+    }
+
+    private function addFile(\ZipArchive $zip, string $path, string $entry): void
+    {
+        if (!is_readable($path) || !$zip->addFile($path, $entry)) {
+            throw new \RuntimeException(__('backup_error_file_unreadable', ['file' => $entry]));
+        }
+    }
+
+    /**
+     * Ferme l'archive et la relit. C'est à la fermeture que ZipArchive lit les fichiers et écrit sur le disque : disque
+     * plein ou fichier verrouillé n'apparaissent que là, par un simple « false ». Une archive incomplète est supprimée.
+     *
+     * @param list<string> $required entrées sans lesquelles l'archive ne sert à rien
+     */
+    private function closeArchive(\ZipArchive $zip, string $filepath, array $required): void
+    {
+        error_clear_last();
+        $reason = @$zip->close() ? null : (error_get_last()['message'] ?? 'ZipArchive::close()');
+
+        if ($reason === null) {
+            $written = new \ZipArchive();
+            if (!is_file($filepath) || $written->open($filepath, \ZipArchive::CHECKCONS) !== true) {
+                $reason = 'CHECKCONS';
+            } else {
+                foreach ($required as $entry) {
+                    if ($written->locateName($entry) === false) {
+                        $reason = $entry;
+                    }
+                }
+                $written->close();
+            }
+        }
+        if ($reason !== null) {
+            $this->discardArchive($zip, $filepath);
+            throw new \RuntimeException(__('backup_error_archive_not_written', ['reason' => $reason]));
+        }
+    }
+
+    /**
+     * Abandonne une archive inachevée. Sans cela, PHP l'écrit quand même à la destruction de l'objet, et une sauvegarde
+     * incomplète apparaît dans la liste comme les autres.
+     */
+    private function discardArchive(\ZipArchive $zip, string $filepath): void
+    {
+        try {
+            $zip->unchangeAll();
+            @$zip->close();
+        } catch (\ValueError) {
+            // Archive déjà fermée.
+        }
+        if (is_file($filepath)) {
+            @unlink($filepath);
+        }
+    }
+
+    private function extract(string $filepath, string $target): void
+    {
+        $zip = new \ZipArchive();
+        if ($zip->open($filepath) !== true) {
+            throw new \RuntimeException(__('backup_error_archive_unreadable'));
+        }
+        mkdir($target, 0755, true);
+        $extracted = @$zip->extractTo($target);
+        $zip->close();
+        if (!$extracted) {
+            throw new \RuntimeException(__('backup_error_archive_unreadable'));
+        }
+    }
+
+    /** L'archive contient-elle une base lisible, du même type que celle de l'instance ? */
+    private function assertRestorable(string $dir, string $driver, string $database): void
+    {
+        $archived = $this->readBackupMeta($dir)['driver'] ?? $driver;
+        if ($archived !== $driver) {
+            throw new \RuntimeException(__('backup_error_other_driver', ['archived' => (string) $archived, 'current' => $driver]));
+        }
+        if (!is_file($database) || filesize($database) === 0) {
+            throw new \RuntimeException(__('backup_error_no_database'));
+        }
+        if ($driver === 'sqlite') {
+            SqliteSnapshot::assertUsable($database);
+        } elseif (!str_contains((string) file_get_contents($database), 'CREATE TABLE')) {
+            throw new \RuntimeException(__('backup_error_database_damaged'));
+        }
+    }
+
+    /** Base SQLite réellement utilisée par l'application ; à défaut de connexion, celle du dossier storage. */
+    private function sqlitePdo(): \PDO
+    {
+        try {
+            $conn = $this->conn();
+        } catch (\Throwable) {
+            if (!is_file($this->dbPath)) {
+                throw new \RuntimeException(__('backup_error_database_unreadable'));
+            }
+            return new \PDO('sqlite:' . $this->dbPath, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        }
+        // Hors du try : une base configurée mais illisible est une erreur, pas une raison d'en sauvegarder une autre.
+        return $conn->getPdo();
     }
 
     private function readBackupMeta(string $dir): array
@@ -266,15 +395,25 @@ final class BackupService
         return $this->capsule?->getConnection() ?? Capsule::connection();
     }
 
+    /**
+     * Tables de l'application. Avec un préfixe, la base peut être partagée : celles des autres ne sont ni sauvegardées
+     * ni remplacées.
+     *
+     * @return list<string>
+     */
     private function getMysqlTableNames(): array
     {
         $conn = $this->conn();
         $rows = $conn->select('SHOW TABLES');
         $key = 'Tables_in_' . $conn->getConfig('database');
+        $prefix = $conn->getTablePrefix();
         $tables = [];
         foreach ($rows as $row) {
             $rowArr = (array) $row;
-            $tables[] = $rowArr[$key] ?? reset($rowArr);
+            $table = (string) ($rowArr[$key] ?? reset($rowArr));
+            if ($prefix === '' || str_starts_with($table, $prefix)) {
+                $tables[] = $table;
+            }
         }
         return $tables;
     }
@@ -282,6 +421,21 @@ final class BackupService
     private function dumpMysql(): string
     {
         $conn = $this->conn();
+        // Toutes les tables lues au même instant, même si d'autres requêtes écrivent pendant l'export.
+        $conn->getPdo()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $conn->getPdo()->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+        try {
+            return $this->dumpMysqlTables($conn);
+        } finally {
+            $conn->getPdo()->exec('COMMIT');
+        }
+    }
+
+    /** Lignes par INSERT : une seule requête par table dépassait max_allowed_packet à la restauration. */
+    private const MYSQL_ROWS_PER_INSERT = 200;
+
+    private function dumpMysqlTables(\Illuminate\Database\Connection $conn): string
+    {
         $tables = $this->getMysqlTableNames();
 
         $sql = '';
@@ -295,18 +449,16 @@ final class BackupService
             $createRow = (array) $createSql[0];
             $createStmt = end($createRow);
             $sql .= $createStmt . ";\n\n";
-            $rows = $conn->table($table)->get();
-            if ($rows->isNotEmpty()) {
-                $sql .= "INSERT INTO `{$table}` VALUES\n";
-                $chunks = [];
+            foreach (array_chunk($conn->select("SELECT * FROM `{$table}`"), self::MYSQL_ROWS_PER_INSERT) as $rows) {
+                $values = [];
                 foreach ($rows as $row) {
-                    $vals = array_map(function ($val) use ($conn) {
-                        if ($val === null) return 'NULL';
-                        return $conn->getPdo()->quote((string) $val);
-                    }, (array) $row);
-                    $chunks[] = '(' . implode(',', $vals) . ')';
+                    $vals = array_map(
+                        static fn(mixed $val): string => $val === null ? 'NULL' : $conn->getPdo()->quote((string) $val),
+                        (array) $row,
+                    );
+                    $values[] = '(' . implode(',', $vals) . ')';
                 }
-                $sql .= implode(",\n", $chunks) . ";\n\n";
+                $sql .= "INSERT INTO `{$table}` VALUES\n" . implode(",\n", $values) . ";\n\n";
             }
         }
 
@@ -314,16 +466,42 @@ final class BackupService
         return $sql;
     }
 
+    /**
+     * Remet les fichiers et la base dans l'état de la sauvegarde prise juste avant. La base SQLite n'en a pas besoin (sa
+     * transaction s'est annulée) ; MySQL, lui, valide chaque DROP/CREATE aussitôt.
+     *
+     * @param array{filename: string, filepath: string} $before
+     */
+    private function rollBack(array $before, string $dir, bool $restoreDatabase): void
+    {
+        $this->extract($before['filepath'], $dir);
+        if ($restoreDatabase) {
+            $this->restoreMysql($dir . '/database.sql');
+        }
+        if (is_dir($dir . '/uploads')) {
+            $this->recurseCopy($dir . '/uploads', $this->uploadsBase);
+        }
+    }
+
     private function restoreMysql(string $sqlFile): void
     {
         $pdo = $this->conn()->getPdo();
         $sql = (string) file_get_contents($sqlFile);
-        $statements = $this->splitSqlStatements($sql);
-        foreach ($statements as $stmt) {
-            $stmt = trim($stmt);
-            if ($stmt !== '') {
-                $pdo->exec($stmt);
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+        try {
+            // Toutes les tables, pas seulement celles de l'archive : une table créée depuis (mise à jour, module) ferait
+            // échouer la migration qui la recrée.
+            foreach ($this->getMysqlTableNames() as $table) {
+                $pdo->exec("DROP TABLE IF EXISTS `{$table}`");
             }
+            foreach ($this->splitSqlStatements($sql) as $stmt) {
+                $stmt = trim($stmt);
+                if ($stmt !== '') {
+                    $pdo->exec($stmt);
+                }
+            }
+        } finally {
+            $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
         }
     }
 
@@ -394,7 +572,7 @@ final class BackupService
             if ($item->isDir()) {
                 $zip->addEmptyDir($localPath);
             } else {
-                $zip->addFile($item->getRealPath(), $localPath);
+                $this->addFile($zip, $item->getPathname(), $localPath);
             }
         }
     }
@@ -415,7 +593,9 @@ final class BackupService
                     mkdir($target, 0755, true);
                 }
             } else {
-                copy($item->getRealPath(), $target);
+                if (!@copy($item->getPathname(), $target)) {
+                    throw new \RuntimeException(__('backup_error_file_not_restored', ['file' => $iterator->getSubPathname()]));
+                }
             }
         }
     }
