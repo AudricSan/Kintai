@@ -224,7 +224,7 @@ final class Router
             if (($m[2] ?? '') !== '') {
                 $bindings[$m[1]] = $m[2];
             }
-            return isset($m[3]) && $m[3] === '*' ? '(.+)' : '([^/]+)';
+            return isset($m[3]) ? '(.+)' : '([^/]+)';
         }, $fullPattern);
 
         $regex = '#^' . $regex . '$#';

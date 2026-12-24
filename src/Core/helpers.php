@@ -33,7 +33,7 @@ if (!function_exists('env')) {
     function env(string $key, mixed $default = null): mixed
     {
         $value = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
-        return ($value === false || $value === null) ? $default : $value;
+        return $value === false ? $default : $value;
     }
 }
 

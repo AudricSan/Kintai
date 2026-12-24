@@ -88,7 +88,7 @@ final class ExportController
             'candidates' => $candidates,
             'from'       => date('Y-m-01'),
             'to'         => date('Y-m-d', strtotime('+90 days')),
-            'canIcs'     => ($entry['dataset']->key ?? '') === 'shifts',
+            'canIcs'     => isset($entry['dataset']) && $entry['dataset']->key === 'shifts',
         ]));
     }
 

@@ -53,7 +53,7 @@ final class ExtensionRegistry
     /** @var array<string, list<Action>>|null */
     private ?array $actions = null;
 
-    /** @var array<string, string>|null */
+    /** @var array<string, NotificationType>|null */
     private ?array $notificationTypes = null;
 
     /** @var array<string, list<class-string>>|null */

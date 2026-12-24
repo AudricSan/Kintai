@@ -80,7 +80,7 @@ final class DemoDataSeeder
         $storeIds = [];
         foreach (self::STORES as $def) {
             $existing = Store::where('code', $def['code'])->first();
-            $storeIds[] = (int) ($existing?->id ?? Store::create([
+            $storeIds[] = (int) ($existing->id ?? Store::create([
                 'name' => $def['name'], 'code' => $def['code'], 'type' => 'store', 'currency' => 'JPY',
                 'timezone' => 'Asia/Tokyo', 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now,
             ])->id);

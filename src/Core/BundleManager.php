@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Core;
 
+use kintai\Core\BundleContract\Bundle;
 use kintai\Core\Services\Log;
 
 final class BundleManager

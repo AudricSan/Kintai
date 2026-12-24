@@ -73,7 +73,11 @@ final class BundleInstallerService
         return preg_match('/^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[0-9A-Za-z][0-9A-Za-z.-]{0,30})?$/', $version) === 1;
     }
 
-    /** Pose lastError et renvoie false si le couple slug/version ne peut pas servir de chemin disque. */
+    /**
+     * Pose lastError et renvoie false si le couple slug/version ne peut pas servir de chemin disque.
+     *
+     * @phpstan-impure
+     */
     private function acceptsIdentity(string $slug, ?string $version = null): bool
     {
         if (!self::isValidSlug($slug)) {

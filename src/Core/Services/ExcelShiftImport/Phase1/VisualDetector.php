@@ -23,7 +23,6 @@ final class VisualDetector
     private int   $blockSize;
     private int   $shiftRows;
     private array $dateRowOffsets;
-    private string $sheetFilterPattern;
 
     public function __construct(
         private ColumnTimeCalculator $timeCalculator,
@@ -33,7 +32,6 @@ final class VisualDetector
         $this->blockSize          = (int)   ($settings['block_size']          ?? 9);
         $this->shiftRows          = (int)   ($settings['shift_rows']          ?? 7);
         $this->dateRowOffsets     = (array) ($settings['date_row_offsets']    ?? [2, 0, 1, 3]);
-        $this->sheetFilterPattern = (string)($settings['sheet_filter_pattern'] ?? '^\d{4}$');
 
         if ($this->blockSize < 2) $this->blockSize = 2;
         if ($this->shiftRows < 1) $this->shiftRows = 1;

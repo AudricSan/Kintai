@@ -1030,7 +1030,7 @@ final class AdminShiftController
                 'month'    => $month ?: null,
                 'store_id' => $storeId ?: null,
                 'success'  => 'conflict_resolved',
-            ], fn($v) => $v !== null && $v !== 0 && $v !== ''));
+            ], fn($v) => $v !== null));
             return Response::redirect($this->base() . '/admin/shifts/conflicts?' . $qs);
         }
 
@@ -1111,7 +1111,7 @@ final class AdminShiftController
             'store_id' => $storeId ?: null,
             'success'  => 'conflicts_resolved',
             'count'    => $deleted,
-        ], fn($v) => $v !== null && $v !== 0 && $v !== ''));
+        ], fn($v) => $v !== null && $v !== 0));
         return Response::redirect($this->base() . '/admin/shifts/conflicts?' . $qs);
     }
 

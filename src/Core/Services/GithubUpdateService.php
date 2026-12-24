@@ -592,6 +592,7 @@ final class GithubUpdateService
      * pages déjà récupérées, jusqu'à MAX_RELEASE_PAGES.
      *
      * @return array|null Liste des releases GitHub (voir GET /repos/{repo}/releases), ou null si la première page échoue.
+     * @phpstan-impure pose lastError
      */
     private function fetchReleaseListData(string $channel): ?array
     {

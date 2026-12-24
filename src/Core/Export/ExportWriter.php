@@ -24,7 +24,7 @@ final class ExportWriter
 
     /**
      * @param iterable<array<string, scalar|null>> $rows
-     * @param array<string, scalar|null>           $meta Informations du périmètre ajoutées au JSON (magasins, période…)
+     * @param array<string, mixed>                 $meta Informations du périmètre ajoutées au JSON (magasins, période…)
      */
     public function response(ExportDataset $dataset, iterable $rows, string $format, string $basename, array $meta = []): Response
     {

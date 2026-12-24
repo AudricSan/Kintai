@@ -43,7 +43,7 @@ final class AuthControllerTest extends TestCase
     private function controller(): AuthController
     {
         if ($this->controller === null) {
-            $this->controller = new AuthController($this->auth, $this->tokens, $this->users, new AuditLogger());
+            $this->controller = new AuthController($this->auth, $this->tokens, new AuditLogger());
         }
 
         return $this->controller;
@@ -219,7 +219,7 @@ final class AuthControllerTest extends TestCase
         $tokens->expects($this->never())->method('save');
 
         $auth       = new AuthService($users, $storeUsers, $stores, $this->createStub(RoleRepositoryInterface::class), $roleAssignments, $this->createStub(RememberTokenRepositoryInterface::class));
-        $controller = new AuthController($auth, $tokens, $users, new AuditLogger());
+        $controller = new AuthController($auth, $tokens, new AuditLogger());
 
         $response = $controller->login($this->makeRequest('POST', '/api/v1/auth/login', json: [
             'employee_code' => '057', 'store_code' => '21836', 'password' => '0000',
