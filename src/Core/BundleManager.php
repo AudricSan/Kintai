@@ -4,32 +4,88 @@ declare(strict_types=1);
 
 namespace kintai\Core;
 
+use kintai\Core\Services\Log;
+
 final class BundleManager
 {
     private Application $app;
     /** @var Bundle[] */
     private array $bundles = [];
 
+    /** @var array<string, string> slug => erreur, pour les bundles écartés à l'enregistrement ou au démarrage */
+    private array $failures = [];
+
+    /** @var array<string, string> classe => slug d'installation */
+    private array $slugs = [];
+
+    /** @var array<string, list<Route>> classe => routes ajoutées par le bundle */
+    private array $routes = [];
+
     public function __construct(Application $app)
     {
         $this->app = $app;
     }
 
-    public function registerBundle(string $bundleClass): void
+    /**
+     * Un bundle qui lève une erreur est écarté avec ses routes : il ne bloque ni le Core ni les autres bundles. La
+     * raison est journalisée et affichée dans /admin/bundles (voir failures()).
+     */
+    public function registerBundle(string $bundleClass, ?string $slug = null): void
     {
         if (isset($this->bundles[$bundleClass])) {
             return;
         }
 
-        $bundle = new $bundleClass($this->app);
-        $bundle->register();
-        $this->bundles[$bundleClass] = $bundle;
+        $this->slugs[$bundleClass] = $slug ?? $bundleClass;
+        $this->guard($bundleClass, function () use ($bundleClass): void {
+            $bundle = new $bundleClass($this->app);
+            $bundle->register();
+            $this->bundles[$bundleClass] = $bundle;
+        });
     }
 
     public function boot(): void
     {
-        foreach ($this->bundles as $bundle) {
-            $bundle->boot();
+        foreach ($this->bundles as $class => $bundle) {
+            $this->guard($class, $bundle->boot(...));
+        }
+    }
+
+    /**
+     * Bundles activés mais écartés parce qu'ils ont levé une erreur.
+     *
+     * @return array<string, string> slug => erreur
+     */
+    public function failures(): array
+    {
+        return $this->failures;
+    }
+
+    /** Message court d'une erreur de bundle : le fichier et la ligne suffisent à son auteur pour la retrouver. */
+    public static function describeError(\Throwable $e): string
+    {
+        return sprintf('%s (%s:%d)', $e->getMessage(), basename($e->getFile()), $e->getLine());
+    }
+
+    /** Exécute une étape du bundle en notant les routes qu'il ajoute ; en cas d'erreur, le retire entièrement. */
+    private function guard(string $class, callable $step): void
+    {
+        $router = $this->app->router();
+        $before = count($router->routes());
+        $error  = null;
+        try {
+            $step();
+        } catch (\Throwable $e) {
+            $error = $e;
+        }
+        $this->routes[$class] = array_merge($this->routes[$class] ?? [], array_slice($router->routes(), $before));
+
+        if ($error !== null) {
+            unset($this->bundles[$class]);
+            $router->removeRoutes($this->routes[$class]);
+            $slug = $this->slugs[$class] ?? $class;
+            $this->failures[$slug] = self::describeError($error);
+            Log::error('bundle_failed_not_loaded', ['slug' => $slug, 'error' => $this->failures[$slug]]);
         }
     }
 

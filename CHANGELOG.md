@@ -19,6 +19,8 @@ All notable changes to Kintai are documented here.
 - Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
 
 ### Fixed
+- Bundles: a bundle that throws while it is read, registered or booted (syntax error, missing class, exception) no longer takes the whole application down. It is set aside with its routes, the other bundles keep working, and `/admin/bundles` shows the error. A PHP fatal error, such as a missing abstract method, still cannot be caught.
+- Security: a route that declares a `permission:` without the middlewares that check it (sign-in, then permission) is now refused with a 403 to everyone, Owner included, instead of being served to anyone.
 - Scheduling — the manager calendar (`/admin/shifts/calendar`) now applies the same store scope as the list and the timeline to its employee and store filters: an employee or a store outside the managed ones is ignored, and an employee shared between stores only shows the shifts of the managed ones.
 - Dependencies: `composer.lock` updated (`web-token/jwt-library` 4.3.1, `spomky-labs/pki-framework`) to clear the security advisories reported by `composer audit`, which made the `lint` job fail.
 - Official bundles: `hiring-report` and `resignation-report` are removed from the official list, the default features and the setup questions — their repositories no longer exist, which made the `crawl-bundles-smoke` and `crawl-forms-smoke` jobs fail on the clone.

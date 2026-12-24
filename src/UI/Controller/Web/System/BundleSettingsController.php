@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kintai\UI\Controller\Web\System;
 
 use kintai\Core\BundleDiscoveryService;
+use kintai\Core\BundleManager;
 use kintai\Core\FeatureManager;
 use kintai\Core\LicenseServiceProvider;
 use kintai\Core\Repositories\AppSettingsRepositoryInterface;
@@ -27,6 +28,7 @@ final class BundleSettingsController
         private readonly AuditLogger $auditLogger,
         private readonly BundleDiscoveryService $discovery,
         private readonly PlanLimitService $planLimits,
+        private readonly BundleManager $bundleManager,
     ) {}
 
     /** GET /admin/bundles */
@@ -34,6 +36,7 @@ final class BundleSettingsController
     {
 
         $official = $this->officialBundleSlugs();
+        $failures = $this->bundleManager->failures();
         $bundles = [];
         foreach ($this->discovery->discover() as $key => $meta) {
             $bundles[] = [
@@ -44,6 +47,7 @@ final class BundleSettingsController
                 'enabled'  => $this->features->isEnabled($key),
                 'official' => in_array($key, $official, true),
                 'incompatible' => $meta['incompatible'] ?? null,
+                'load_error' => $meta['load_error'] ?? $failures[$key] ?? null,
             ];
         }
 

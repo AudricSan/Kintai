@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace kintai\Core;
 
+use kintai\Core\Middleware\ApiAuthMiddleware;
+use kintai\Core\Middleware\ApiPermissionMiddleware;
+use kintai\Core\Middleware\AuthMiddleware;
+use kintai\Core\Middleware\OwnerOnlyMiddleware;
+use kintai\Core\Middleware\PermissionMiddleware;
+
 final readonly class Route
 {
     /**
@@ -33,4 +39,25 @@ final readonly class Route
         /** @var array<string, string> paramètre typé → type ({id:store} donne ['id' => 'store']) */
         public array $bindings = [],
     ) {}
+
+    /**
+     * La route déclare-t-elle une permission que rien n'applique ? $permission n'est lu que par PermissionMiddleware
+     * (web) et ApiPermissionMiddleware (API), eux-mêmes placés après la connexion ; sans eux la page serait ouverte à
+     * tous. OwnerOnlyMiddleware, plus strict, convient aussi.
+     */
+    public function hasUnenforcedPermission(): bool
+    {
+        if ($this->permission === null || $this->permission === 'public'
+            || in_array(OwnerOnlyMiddleware::class, $this->middleware, true)) {
+            return false;
+        }
+        foreach ([[AuthMiddleware::class, PermissionMiddleware::class], [ApiAuthMiddleware::class, ApiPermissionMiddleware::class]] as [$auth, $check]) {
+            $authAt  = array_search($auth, $this->middleware, true);
+            $checkAt = array_search($check, $this->middleware, true);
+            if ($authAt !== false && $checkAt !== false && $authAt < $checkAt) {
+                return false;
+            }
+        }
+        return true;
+    }
 }

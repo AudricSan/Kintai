@@ -55,10 +55,16 @@ echo Flash::fromQuery('error', [
                                 <?php if (!empty($b['incompatible'])): ?>
                                     <span class="badge badge--danger badge--sm"><?= __('bundle_incompatible') ?></span>
                                 <?php endif; ?>
+                                <?php if (!empty($b['load_error'])): ?>
+                                    <span class="badge badge--danger badge--sm"><?= __('bundle_failed') ?></span>
+                                <?php endif; ?>
                             </span>
                             <span class="feature-card__desc"><?= htmlspecialchars($b['desc']) ?></span>
                             <?php if (!empty($b['incompatible'])): ?>
                                 <span class="form-hint text-danger"><?= htmlspecialchars(__('bundle_incompatible_not_loaded', ['reason' => $b['incompatible']])) ?></span>
+                            <?php endif; ?>
+                            <?php if (!empty($b['load_error'])): ?>
+                                <span class="form-hint text-danger"><?= htmlspecialchars(__('bundle_failed_not_loaded', ['error' => $b['load_error']])) ?></span>
                             <?php endif; ?>
                             <?php if (!$b['official']): ?>
                                 <span class="form-hint"><?= __('bundle_third_party_warning') ?></span>

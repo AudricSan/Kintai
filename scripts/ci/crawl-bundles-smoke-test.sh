@@ -72,3 +72,11 @@ php scripts/ci/crawl-smoke.php ${CRAWL_FLAGS:-} "$BASE" \
   alice.martin@kintai.local "$DEMO_PASSWORD" \
   chloe.dupont@kintai.local "$DEMO_PASSWORD" \
   || { echo "--- journal du serveur ---" >&2; tail -n 40 "$WORK/server.log" >&2; exit 1; }
+
+# Un bundle en erreur est écarté et une route mal protégée répond 403 : le parcours ne les voit pas, le journal si.
+php -r '
+  $d = new PDO("sqlite:" . $argv[1]);
+  $rows = $d->query("SELECT DISTINCT message, context FROM activity_log
+    WHERE message IN (\"bundle_failed_not_loaded\", \"bundle_incompatible_not_loaded\", \"route_permission_not_enforced\")")->fetchAll(PDO::FETCH_NUM);
+  foreach ($rows as $r) { fwrite(STDERR, "ÉCHEC : " . implode(" ", $r) . "\n"); }
+  exit($rows === [] ? 0 : 1);' "$ROOT/storage/app/database.sqlite"
