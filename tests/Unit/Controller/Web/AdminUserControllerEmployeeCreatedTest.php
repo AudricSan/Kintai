@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace kintai\Tests\Unit\Controller\Web;
 
 use kintai\Contract\Event\EmployeeCreated;
-use kintai\Core\Auth\OwnerGuard;
-use kintai\Core\Auth\PermissionService;
 use kintai\Core\BundleContract\Bundle;
 use kintai\Core\BundleManager;
 use kintai\Core\Container;
@@ -16,19 +14,16 @@ use kintai\Core\Repositories\AppSettingsRepositoryInterface;
 use kintai\Core\Repositories\LogRepositoryInterface;
 use kintai\Core\Repositories\RoleAssignmentRepositoryInterface;
 use kintai\Core\Repositories\RoleRepositoryInterface;
-use kintai\Core\Repositories\ShiftRepositoryInterface;
-use kintai\Core\Repositories\ShiftTypeRepositoryInterface;
 use kintai\Core\Repositories\StoreRepositoryInterface;
 use kintai\Core\Repositories\StoreUserRepositoryInterface;
 use kintai\Core\Repositories\UserRepositoryInterface;
-use kintai\Core\Repositories\UserShiftTypeRateRepositoryInterface;
 use kintai\Core\Request;
 use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\LicenseClientService;
 use kintai\Core\Services\Log;
 use kintai\Core\Services\PlanLimitService;
 use kintai\Core\Services\RoleAssignmentSyncService;
-use kintai\UI\Controller\Web\Staff\AdminUserController;
+use kintai\UI\Controller\Web\Staff\AdminUserCreateController;
 use kintai\UI\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -83,7 +78,7 @@ final class AdminUserControllerEmployeeCreatedTest extends TestCase
         return new Events(new ExtensionRegistry($manager));
     }
 
-    private function controller(Events $events): AdminUserController
+    private function controller(Events $events): AdminUserCreateController
     {
         $users = $this->createStub(UserRepositoryInterface::class);
         $users->method('findByEmail')->willReturn(null);
@@ -99,21 +94,15 @@ final class AdminUserControllerEmployeeCreatedTest extends TestCase
         $roles->method('findById')->willReturn(['id' => 2, 'name' => 'Staff', 'is_system' => 0, 'is_managing' => 0]);
         $roles->method('findAll')->willReturn([['id' => 2, 'name' => 'Staff', 'is_system' => 0, 'is_managing' => 0]]);
         $roleAssignments = $this->createStub(RoleAssignmentRepositoryInterface::class);
-        $permissions = new PermissionService($roleAssignments, $roles);
 
-        return new AdminUserController(
+        return new AdminUserCreateController(
             new ViewRenderer(sys_get_temp_dir()),
             $users,
             $stores,
-            $this->createStub(ShiftRepositoryInterface::class),
-            $this->createStub(ShiftTypeRepositoryInterface::class),
             $storeUsers,
-            $this->createStub(UserShiftTypeRateRepositoryInterface::class),
             new AuditLogger(),
             new RoleAssignmentSyncService($roles, $roleAssignments),
-            $permissions,
             new PlanLimitService($stores, $users, new LicenseClientService($this->createStub(AppSettingsRepositoryInterface::class), ['base_url' => '', 'api_key' => ''])),
-            new OwnerGuard($permissions, $users),
             events: $events,
         );
     }

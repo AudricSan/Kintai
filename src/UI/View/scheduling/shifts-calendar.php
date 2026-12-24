@@ -27,7 +27,7 @@ use kintai\UI\Components\Button;
  * @var array|null  $ical_links    store_id → url (employé uniquement)
  */
 
-// Défaut à false (pas à true) : les deux appelants (AdminShiftController, EmployeeController)
+// Défaut à false (pas à true) : les deux appelants (AdminShiftPlanningController, EmployeeController)
 // passent toujours cette valeur explicitement, mais un futur appelant qui l'oublierait ne doit
 // pas basculer accidentellement sur la vue manager (filtres multi-utilisateurs, congés de
 // l'équipe) — voir CHANGELOG (même principe que shifts-timeline.php can_manage).

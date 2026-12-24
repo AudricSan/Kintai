@@ -28,6 +28,7 @@ use kintai\Core\Services\NotificationService;
 use kintai\Core\Services\ShiftServiceInterface;
 use kintai\Core\Services\ShiftWriter;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftController;
+use kintai\UI\Controller\Web\Scheduling\AdminShiftPlanningController;
 use kintai\UI\ViewRenderer;
 use kintai\Tests\Support\FakeAbsenceProvider;
 use kintai\Tests\Support\FakeBundleManagerFactory;
@@ -70,7 +71,6 @@ final class AdminShiftControllerTest extends TestCase
         if ($this->controller === null) {
             $view = new ViewRenderer(sys_get_temp_dir());
             $auditLogger = new AuditLogger();
-            $permissions = new PermissionService($this->roleAssignments, $this->roles);
             $this->controller = new AdminShiftController(
                 $view,
                 $this->users,
@@ -81,7 +81,6 @@ final class AdminShiftControllerTest extends TestCase
                 $this->createStub(UserShiftTypeRateRepositoryInterface::class),
                 $auditLogger,
                 $this->shiftService,
-                $permissions,
                 new ShiftWriter(
                     $this->shifts,
                     $this->shiftTypes,
@@ -95,6 +94,21 @@ final class AdminShiftControllerTest extends TestCase
         }
 
         return $this->controller;
+    }
+
+    private function planningController(): AdminShiftPlanningController
+    {
+        return new AdminShiftPlanningController(
+            new ViewRenderer(sys_get_temp_dir()),
+            $this->users,
+            $this->stores,
+            $this->shifts,
+            $this->shiftTypes,
+            $this->storeUsers,
+            $this->createStub(UserShiftTypeRateRepositoryInterface::class),
+            $this->shiftService,
+            new PermissionService($this->roleAssignments, $this->roles),
+        );
     }
 
     public function testShiftsRendersList(): void
@@ -230,7 +244,7 @@ final class AdminShiftControllerTest extends TestCase
         $req->setAttribute('auth_user', ['id' => 1]);
         $req->setAttribute('managed_store_ids', $managedIds);
 
-        $response = $this->controller()->shiftsCalendar($req);
+        $response = $this->planningController()->shiftsCalendar($req);
         $this->assertSame(200, $response->status());
 
         return json_decode($response->body(), true);
@@ -1054,7 +1068,7 @@ final class AdminShiftControllerTest extends TestCase
         $req->setAttribute('auth_user', ['id' => 1, 'is_admin' => true]);
         $req->setAttribute('managed_store_ids', null);
 
-        $response = $this->controller()->shiftsTimeline($req);
+        $response = $this->planningController()->shiftsTimeline($req);
 
         $this->assertSame([10], json_decode($response->body(), true));
     }
@@ -1077,7 +1091,7 @@ final class AdminShiftControllerTest extends TestCase
         $req->setAttribute('auth_user', $authUser);
         $req->setAttribute('managed_store_ids', $managedStoreIds);
 
-        $response = $this->controller()->shiftsTimeline($req);
+        $response = $this->planningController()->shiftsTimeline($req);
         $data     = json_decode($response->body(), true);
 
         return $data['can_manage'];

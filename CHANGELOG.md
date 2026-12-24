@@ -25,6 +25,7 @@ All notable changes to Kintai are documented here.
 - Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
 
 ### Changed
+- Admin controllers: `AdminShiftController` (1,180 lines) and `AdminUserController` (1,007 lines) are split by page: planning views and conflicts on one side, creation, exports and hourly rates on the other. The overlap rule and the visible-staff list, each written several times, now live in `ShiftOverlaps` and `EmployeeDirectory`. URLs, route names, permissions and pages are unchanged.
 - Store statistics: `StoreStatsService` (1,084 lines, one method of 339) is split into one class per topic under `src/Core/Services/StoreStats/`. No figure changes, and the bundle contract is unchanged.
 - Performance: pages run far fewer database queries. On a database of 98 users and 6,865 shifts, the staff list goes from 594 to 40, the home page from 462 to 89, and the calendar from 254 to 31. A row already read is reused during the web request (`ReadMemo`), and any write clears that memory. The calendar and the staff list read only the shifts of the month.
 - Shifts: moving a shift by drag and drop, quick creation in the timeline, and the API (create, update, delete) now **notify the employee**, as the form already did. The Excel import stays silent.
