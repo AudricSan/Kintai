@@ -10,6 +10,7 @@ use kintai\Core\Request;
 use kintai\Core\Response;
 use kintai\Core\Services\AppResetService;
 use kintai\Core\Services\BackupService;
+use kintai\Core\SessionFlash;
 use kintai\UI\Controller\Web\HasBaseUrl;
 use kintai\UI\ViewRenderer;
 
@@ -42,7 +43,13 @@ final class AppResetController
         }
         $keep = $this->validKeepCategories($request->post('keep', []));
 
-        $backup = $this->backup->create('[auto] Sauvegarde avant réinitialisation (' . $mode . ')');
+        try {
+            $backup = $this->backup->create('[auto] Sauvegarde avant réinitialisation (' . $mode . ')');
+        } catch (\Throwable $e) {
+            // Pas de réinitialisation sans sauvegarde valable.
+            SessionFlash::put('danger', __('error_prefix') . $e->getMessage());
+            return Response::redirect($this->base() . '/admin/backup?success=error_failed');
+        }
 
         return Response::html($this->view->render('system.reset-confirm', [
             'title'          => __('reset_title'),

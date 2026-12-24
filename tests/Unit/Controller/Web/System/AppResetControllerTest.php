@@ -154,6 +154,20 @@ final class AppResetControllerTest extends TestCase
     // Le rejet non-Owner est désormais couvert par OwnerOnlyMiddlewareTest
     // (route-level, RBAC-V2) — le contrôleur ne se garde plus lui-même.
 
+    public function testPrepareRefusesTheResetWhenTheBackupFails(): void
+    {
+        $_POST = ['mode' => 'data'];
+        // Copier la base est impossible au milieu d'une transaction.
+        Capsule::connection()->beginTransaction();
+
+        $response = $this->controller->prepare($this->requestAs(true));
+        Capsule::connection()->rollBack();
+
+        $this->assertSame(302, $response->status());
+        $this->assertStringContainsString('success=error_failed', $this->locationOf($response));
+        $this->assertSame([], glob($this->tmpDir . '/storage/backups/*.zip'));
+    }
+
     public function testExecuteRejectsMissingBackupFile(): void
     {
         $_POST = ['mode' => 'data', 'backup_filename' => 'does_not_exist.zip'];

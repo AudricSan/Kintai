@@ -290,6 +290,12 @@ final class BackupController
             return Response::redirect($this->base() . '/admin/backup?success=error_no_file');
         }
 
+        // La base est remplacée : les pages sont fermées pendant ce temps (l'API et le cron restent joignables). Le réglage est lui-même dans la base, donc
+        // remis explicitement à sa valeur d'avant, quelle que soit celle de la sauvegarde restaurée.
+        $wasMaintenanceEnabled = $this->settings->maintenanceModeEnabled();
+        $this->settings->setMany(['maintenance_mode_enabled' => '1']);
+        set_time_limit(0);
+
         try {
             $this->backup->restore($filename);
             $this->backup->enforceRetention($this->settings->backupMaxKeep());
@@ -298,6 +304,12 @@ final class BackupController
         } catch (\Throwable $e) {
             SessionFlash::put('danger', __('error_prefix') . $e->getMessage());
             return Response::redirect($this->base() . '/admin/backup?success=error_failed');
+        } finally {
+            try {
+                $this->settings->setMany(['maintenance_mode_enabled' => $wasMaintenanceEnabled ? '1' : '0']);
+            } catch (\Throwable) {
+                // Base inutilisable : le message de l'échec, déjà en session, compte plus que ce réglage.
+            }
         }
     }
 

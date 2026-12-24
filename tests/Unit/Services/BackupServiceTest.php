@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Tests\Unit\Services;
 
+use Illuminate\Database\Capsule\Manager as Capsule;
 use PHPUnit\Framework\TestCase;
 use kintai\Core\Services\BackupService;
 
@@ -12,6 +13,7 @@ final class BackupServiceTest extends TestCase
     private string $tmpDir;
     private string $backupDir;
     private BackupService $service;
+    private Capsule $capsule;
 
     protected function setUp(): void
     {
@@ -25,7 +27,11 @@ final class BackupServiceTest extends TestCase
 
         putenv('KINTAI_STORAGE_PATH=' . $this->tmpDir . '/storage');
 
-        $this->service = new BackupService(null);
+        // Connexion explicite : sans elle, le service prend celle qu'un autre test a laissée.
+        $capsule = new Capsule();
+        $capsule->addConnection(['driver' => 'sqlite', 'database' => $this->tmpDir . '/storage/app/database.sqlite', 'prefix' => '']);
+        $this->capsule = $capsule;
+        $this->service = new BackupService($capsule);
         $ref = new \ReflectionProperty(BackupService::class, 'backupDir');
         $ref->setAccessible(true);
         $ref->setValue($this->service, $this->tmpDir . '/storage/backups');
@@ -33,6 +39,7 @@ final class BackupServiceTest extends TestCase
 
     protected function tearDown(): void
     {
+        $this->capsule->getConnection()->disconnect();
         $di = new \RecursiveDirectoryIterator($this->tmpDir, \RecursiveDirectoryIterator::SKIP_DOTS);
         $fi = new \RecursiveIteratorIterator($di, \RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($fi as $f) {

@@ -99,4 +99,7 @@ for path in /api/v1/auth/me /api/v1/users /api/v1/stores /api/v1/shifts?store_id
   [ "$code" = "200" ] || fail "GET $path (API) a répondu $code sur MySQL"
 done
 
+# ─── Sauvegarde et restauration ──────────────────────────────────────────
+php scripts/ci/backup-roundtrip-mysql.php > "$WORK/out.txt" 2>&1 || fail "sauvegarde ou restauration en échec sur MySQL"
+
 echo "OK : installation MySQL ($tables tables), migrations à jour, pages principales et API fonctionnelles."

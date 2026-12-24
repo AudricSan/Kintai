@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Tests\Unit\Core\Cron;
 
+use Illuminate\Database\Capsule\Manager as Capsule;
 use PHPUnit\Framework\TestCase;
 use kintai\Core\Cron\BackupJob;
 use kintai\Core\Repositories\AppSettingsRepositoryInterface;
@@ -11,6 +12,7 @@ use kintai\Core\Request;
 use kintai\Core\Services\AppSettingsService;
 use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\BackupService;
+use kintai\Core\Services\SystemNotificationService;
 
 final class BackupJobTest extends TestCase
 {
@@ -27,16 +29,16 @@ final class BackupJobTest extends TestCase
         $repo->method('all')->willReturn([]);
         $settings = new AppSettingsService($repo);
 
-        // Isole les fichiers de backup générés dans un dossier temporaire,
-        // pour ne pas polluer le vrai storage/backups/ de l'application.
+        // Tout le dossier storage est isolé, pas seulement les archives produites : sinon chaque test compresse la
+        // vraie base et les vrais fichiers de la machine.
         $this->tmpDir = sys_get_temp_dir() . '/kintai_backupjob_test_' . bin2hex(random_bytes(4));
-        mkdir($this->tmpDir, 0775, true);
-        $backupService = new BackupService(null);
-        $ref = new \ReflectionProperty(BackupService::class, 'backupDir');
-        $ref->setAccessible(true);
-        $ref->setValue($backupService, $this->tmpDir);
+        mkdir($this->tmpDir . '/backups', 0775, true);
+        putenv('KINTAI_STORAGE_PATH=' . $this->tmpDir);
+        $capsule = new Capsule();
+        $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
+        $capsule->getConnection()->unprepared('CREATE TABLE users (id INTEGER PRIMARY KEY)');
 
-        $this->job = new BackupJob($logger, $settings, $backupService);
+        $this->job = new BackupJob($logger, $settings, new BackupService($capsule));
     }
 
     // -------------------------------------------------------------------------
@@ -71,6 +73,26 @@ final class BackupJobTest extends TestCase
         $this->assertTrue($data['ok']);
     }
 
+    /** Un échec est mémorisé pour alerter les Owners, quel que soit le type d'erreur. */
+    public function testAFailedBackupIsReportedAndRemembered(): void
+    {
+        $capsule = new Capsule();
+        $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
+        // VACUUM est interdit dans une transaction : PDOException.
+        $capsule->getConnection()->beginTransaction();
+        $repo = $this->createMock(AppSettingsRepositoryInterface::class);
+        $repo->method('all')->willReturn([]);
+        $repo->expects($this->once())->method('setMany')->with($this->callback(
+            static fn(array $values): bool => ($values[SystemNotificationService::BACKUP_FAILURE_KEY] ?? '') !== '',
+        ));
+        $job = new BackupJob(new AuditLogger(), new AppSettingsService($repo), new BackupService($capsule));
+
+        $response = $job->run($this->makeRequest());
+
+        $this->assertSame(500, $response->status());
+        $this->assertSame([], glob($this->tmpDir . '/backups/*'));
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -90,12 +112,14 @@ final class BackupJobTest extends TestCase
         $_GET    = [];
         $_POST   = [];
 
-        if (is_dir($this->tmpDir)) {
-            foreach (glob($this->tmpDir . '/*') ?: [] as $file) {
-                unlink($file);
-            }
-            rmdir($this->tmpDir);
+        putenv('KINTAI_STORAGE_PATH');
+
+        foreach (glob($this->tmpDir . '/backups/*') ?: [] as $file) {
+            unlink($file);
         }
+        @rmdir($this->tmpDir . '/backups');
+        @unlink($this->tmpDir . '/backups');
+        rmdir($this->tmpDir);
     }
 
     public function testOptionalBackupServiceDefaultsWhenOmitted(): void
