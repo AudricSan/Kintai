@@ -76,7 +76,11 @@ final class StorePeriodStats
         ];
     }
 
-    /** Données de l'export : heures payées (net_minutes_override compris), et non heures prévues comme compute(). */
+    /**
+     * Données de l'export : toutes les heures sont payées (net_minutes_override compris). compute(), lui, mélange les
+     * deux : heures prévues pour le total, les employés, les types et l'évolution ; heures payées par mois, par jour
+     * de la semaine et par semaine.
+     */
     public function export(int $storeId, int $period): array
     {
         $since  = date('Y-m-d', strtotime("-{$period} days"));
