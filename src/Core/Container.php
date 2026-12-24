@@ -129,7 +129,7 @@ final class Container
     {
         $type = $param->getType();
 
-        if ($type !== null && !$type->isBuiltin()) {
+        if ($type instanceof \ReflectionNamedType && !$type->isBuiltin()) {
             return $this->make($type->getName());
         }
 

@@ -13,7 +13,6 @@ use kintai\Core\Repositories\UserRepositoryInterface;
 use kintai\Core\Services\Calendar\CalendarEventBuilder;
 use kintai\Core\Services\Calendar\GoogleCalendarClient;
 use kintai\Core\Services\Calendar\GoogleCalendarException;
-use kintai\Core\Services\Calendar\GoogleCalendarSettings;
 
 /**
  * Synchronisation Kintai → Google Calendar (jamais dans l'autre sens).
@@ -49,7 +48,6 @@ final class CalendarSyncService
     public function __construct(
         private readonly CalendarSyncRepositoryInterface $repo,
         private readonly GoogleCalendarClient $client,
-        private readonly GoogleCalendarSettings $settings,
         private readonly SecretBox $secrets,
         private readonly ShiftRepositoryInterface $shifts,
         private readonly ShiftTypeRepositoryInterface $types,

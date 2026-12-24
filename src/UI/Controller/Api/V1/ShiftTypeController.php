@@ -183,7 +183,7 @@ final class ShiftTypeController
         if (isset($data['store_ids']) && is_array($data['store_ids'])) {
             return array_values(array_unique(array_map('intval', $data['store_ids'])));
         }
-        if (isset($data['store_id']) && $data['store_id'] !== '' && $data['store_id'] !== null) {
+        if (isset($data['store_id']) && $data['store_id'] !== '') {
             return [(int) $data['store_id']];
         }
         return [];

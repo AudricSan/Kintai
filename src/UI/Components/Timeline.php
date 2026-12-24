@@ -194,7 +194,7 @@ final class Timeline implements ComponentInterface
 
         $shPause    = (int) ($sh['pause_minutes'] ?? 0);
         $shNetMin   = ($em - $sm) - $shPause;
-        $shHoursLabel = intdiv($shNetMin, 60) . 'h' . str_pad($shNetMin % 60, 2, '0', STR_PAD_LEFT)
+        $shHoursLabel = intdiv($shNetMin, 60) . 'h' . str_pad((string) ($shNetMin % 60), 2, '0', STR_PAD_LEFT)
             . ($shPause > 0 ? ' (pause ' . $shPause . 'min)' : '');
 
         $tooltip = htmlspecialchars(
@@ -273,11 +273,11 @@ final class Timeline implements ComponentInterface
             $_dur = $_sh['_em'] - $_sh['_sm'];
             if ($this->minShiftMin > 0 && $_dur < $this->minShiftMin) {
                 $shortShifts[] = $_sh['_name'] . ' ' . $this->atFmt($_sh['_sm']) . '–' . $this->atFmt($_sh['_em'])
-                    . ' (' . intdiv($_dur, 60) . 'h' . str_pad($_dur % 60, 2, '0', STR_PAD_LEFT) . ')';
+                    . ' (' . intdiv($_dur, 60) . 'h' . str_pad((string) ($_dur % 60), 2, '0', STR_PAD_LEFT) . ')';
             }
             if ($this->maxShiftMin > 0 && $_dur > $this->maxShiftMin) {
                 $longShifts[] = $_sh['_name'] . ' ' . $this->atFmt($_sh['_sm']) . '–' . $this->atFmt($_sh['_em'])
-                    . ' (' . intdiv($_dur, 60) . 'h' . str_pad($_dur % 60, 2, '0', STR_PAD_LEFT) . ')';
+                    . ' (' . intdiv($_dur, 60) . 'h' . str_pad((string) ($_dur % 60), 2, '0', STR_PAD_LEFT) . ')';
             }
         }
 

@@ -605,7 +605,7 @@ final class StoreStatsService implements StoreStatsServiceInterface
             $salesByMonth[$month]     = ($salesByMonth[$month]     ?? 0.0) + $sales;
             $laborMnlByMonth[$month]  = ($laborMnlByMonth[$month]  ?? 0.0) + $labor;
             $laborCalcByMonth[$month] = ($laborCalcByMonth[$month] ?? 0.0) + $calc;
-            if (($salesByMonth[$month] ?? 0) > 0) {
+            if ($salesByMonth[$month] > 0) {
                 $lcPctByMonth[$month] = round($laborMnlByMonth[$month] / $salesByMonth[$month] * 100, 1);
             }
             $customersByMonth[$month] = ($customersByMonth[$month] ?? 0) + $customers;

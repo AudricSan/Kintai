@@ -8,7 +8,6 @@ use kintai\Core\Auth\AuthService;
 use kintai\Core\Auth\PasswordPolicy;
 use kintai\Core\Exceptions\NotFoundException;
 use kintai\Core\Repositories\ApiTokenRepositoryInterface;
-use kintai\Core\Repositories\UserRepositoryInterface;
 use kintai\Core\Request;
 use kintai\Core\Response;
 use kintai\Core\Services\AuditLogger;
@@ -24,7 +23,6 @@ final class AuthController
     public function __construct(
         private readonly AuthService $auth,
         private readonly ApiTokenRepositoryInterface $tokens,
-        private readonly UserRepositoryInterface $users,
         private readonly AuditLogger $auditLogger,
     ) {}
 
