@@ -77,10 +77,13 @@ final class Router
         $this->groupPrefix = $previousPrefix . $prefix;
         $this->groupMiddleware = array_merge($previousMiddleware, $middleware);
 
-        $callback($this);
-
-        $this->groupPrefix = $previousPrefix;
-        $this->groupMiddleware = $previousMiddleware;
+        // Rétablis même si le rappel échoue : un bundle écarté ne doit pas laisser son préfixe aux routes suivantes.
+        try {
+            $callback($this);
+        } finally {
+            $this->groupPrefix = $previousPrefix;
+            $this->groupMiddleware = $previousMiddleware;
+        }
 
         return $this;
     }
@@ -174,6 +177,26 @@ final class Router
     public function routes(): array
     {
         return $this->routes;
+    }
+
+    /**
+     * Retire des routes (bundle écarté, voir BundleManager). Un nom qu'elles avaient repris à une autre route désigne
+     * de nouveau celle-ci.
+     *
+     * @param list<Route> $routes
+     */
+    public function removeRoutes(array $routes): void
+    {
+        $this->routes = array_values(array_filter(
+            $this->routes,
+            static fn(Route $route): bool => !in_array($route, $routes, true),
+        ));
+        $this->named = [];
+        foreach ($this->routes as $route) {
+            if ($route->name !== null) {
+                $this->named[$route->name] = $route;
+            }
+        }
     }
 
     /** Route nommée, ou null si aucune route de ce nom n'est enregistrée. */
