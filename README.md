@@ -21,8 +21,8 @@ Kintai is the bridge between a spreadsheet and an enterprise ERP: scheduling, cl
 - **You own your data.** No multi-tenant black box: each deployment is a dedicated instance with its own database. Self-host it on your own server with a `git clone` — no vendor lock-in.
 - **Built for real multi-store operations.** Store-level timezones, currencies, break rules, understaffing thresholds, and per-store feature toggles — not a single-location tool stretched to fit.
 - **Japan-ready, globally usable.** CJK-safe PDF exports, `姓 名` name ordering, JPY/EUR/USD display, and FR/EN/JA translations out of the box — designed around Japanese retail conventions but usable anywhere.
-- **Modular by design.** A lean custom PHP 8.3 core (no Laravel, no Symfony, Eloquent as the only borrowed piece) handles scheduling, users, stores and auth; everything else — daily reports, messaging, shift swaps, payroll — ships as a self-contained, independently toggleable bundle. Disable what you don't need, keep the instance light. See [Architecture (wiki)](https://github.com/AudricSan/Kintai/wiki/Architecture).
-- **Actually tested.** 1,500+ PHPUnit tests across the core, bundles, repositories and controllers, run on every push via GitHub Actions.
+- **Modular by design.** A lean custom PHP 8.3 core (no Laravel, no Symfony, Eloquent as the only borrowed piece) handles scheduling, users, stores and auth; everything else — daily reports, messaging, shift swaps, payroll — ships as a self-contained, independently toggleable bundle. Disable what you don't need, keep the instance light, or [write your own bundle](https://github.com/AudricSan/Kintai/wiki/Creating-a-Bundle). See [Architecture (wiki)](https://github.com/AudricSan/Kintai/wiki/Architecture).
+- **Actually tested.** 3,000+ PHPUnit tests across the core, repositories and controllers, run on every push via GitHub Actions.
 
 ---
 
@@ -48,7 +48,7 @@ Kintai is the bridge between a spreadsheet and an enterprise ERP: scheduling, cl
 
 **Access control** — Database-backed roles and permissions (RBAC), assignable per store or globally, checked by dedicated middleware on both web and API routes.
 
-**REST API** — Versioned (`/api/v1`), Bearer-token auth, pagination, covering every core resource plus each bundle's own endpoints. Reference: [.wiki/API-Reference.md](.wiki/API-Reference.md).
+**REST API** — Versioned (`/api/v1`), Bearer-token auth, pagination, covering every core resource plus each bundle's own endpoints. Reference: [API Reference (wiki)](https://github.com/AudricSan/Kintai/wiki/API-Reference).
 
 **Installable PWA** — Add-to-home-screen support with an offline fallback page and a precached app shell for spotty connections.
 
@@ -122,7 +122,8 @@ Custom PHP 8.3 MVC — no Laravel, no Symfony — with `illuminate/database` (El
 ```
 public/index.php        → front controller
 src/Core/                → framework: DI container, router, middleware, repositories, services
-src/Bundles/*/           → self-contained, feature-flagged modules (DailyReport, Messaging, ShiftSwap, TimeOff, ...)
+src/Contract/            → versioned contract between the core and the bundles
+storage/bundles/         → installed bundles (DailyReport, Messaging, ShiftSwap, TimeOff, ...), each from its own repository
 src/UI/                  → Web + API controllers, PHP views
 public/assets/           → modular CSS/JS, no build step
 database/migrations/php/ → Eloquent migrations, SQLite + MySQL from one schema

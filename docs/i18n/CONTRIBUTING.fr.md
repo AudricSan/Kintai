@@ -21,7 +21,7 @@ Ouvrez une issue avec le template **Bug Report**. Incluez :
 
 ### Proposer une fonctionnalité
 
-Ouvrez une issue avec le template **Feature Request**. Expliquez le cas d'usage et en quoi elle s'inscrit dans le périmètre du projet — voir [Vision produit (wiki)](https://github.com/AudricSan/Kintai/wiki/fr/Vision-produit) pour la direction produit.
+Ouvrez une issue avec le template **Feature Request**. Expliquez le cas d'usage et en quoi elle s'inscrit dans le périmètre du projet — voir [Vision produit (wiki)](https://github.com/AudricSan/Kintai/wiki/Vision-produit) pour la direction produit.
 
 ### Soumettre une Pull Request
 
@@ -29,7 +29,7 @@ Ouvrez une issue avec le template **Feature Request**. Expliquez le cas d'usage 
 2. Créez une branche : `git checkout -b feat/ma-fonctionnalite` ou `fix/mon-bug`
 3. Faites vos changements en suivant les conventions ci-dessous
 4. Lancez les tests : `./vendor/bin/phpunit`
-5. Ouvrez une pull request contre la branche `develop` (la branche d'intégration par défaut pour le travail au quotidien — la fusionner n'y publie **pas** de release). `main`, `alpha` et `beta` sont des branches de canal de release protégées : les fusionner y crée automatiquement un tag et publie une Release GitHub, elles ne sont donc mises à jour que délibérément, en promouvant `develop` vers l'avant (voir [releasing.fr.md](releasing.fr.md))
+5. Ouvrez une pull request contre la branche `develop` (la branche d'intégration par défaut pour le travail au quotidien — la fusionner n'y publie **pas** de release). `main`, `alpha` et `beta` sont des branches de canal de release protégées : les fusionner y crée automatiquement un tag et publie une Release GitHub, elles ne sont donc mises à jour que délibérément, en promouvant `develop` vers l'avant (voir [Publier une version (wiki)](https://github.com/AudricSan/Kintai/wiki/Publier-une-version))
 
 ## Conventions de code
 
@@ -65,6 +65,6 @@ Le README, le CHANGELOG, CONTRIBUTING et SECURITY sont disponibles en anglais, f
 
 ## Par où commencer
 
-- [Architecture (wiki)](https://github.com/AudricSan/Kintai/wiki/fr/Architecture) — comment le framework est construit
-- [Stratégie base de données (wiki)](https://github.com/AudricSan/Kintai/wiki/fr/Strategie-base-de-donnees) — modèles, repositories, migrations
+- [Architecture (wiki)](https://github.com/AudricSan/Kintai/wiki/Architecture-technique) — comment le framework est construit
+- [Stratégie base de données (wiki)](https://github.com/AudricSan/Kintai/wiki/Strategie-base-de-donnees) — modèles, repositories, migrations
 - [CHANGELOG.fr.md](CHANGELOG.fr.md) — ce qui a été fait récemment

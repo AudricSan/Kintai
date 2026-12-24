@@ -186,7 +186,7 @@ final class GithubUpdateService
      * Le canal se détermine via `target_commitish` (la branche source de la
      * release, renseignée par .github/workflows/release.yml) et non pas en
      * inspectant le tag : le schéma de version X.Y.Z en cascade (voir
-     * docs/releasing.md) ne fait jamais apparaître les mots "-alpha"/"-beta"
+     * la page « Releasing a Version » du wiki) ne fait jamais apparaître les mots "-alpha"/"-beta"
      * dans le tag lui-même.
      */
     private function filterReleasesForChannel(array $releases, string $channel): array
