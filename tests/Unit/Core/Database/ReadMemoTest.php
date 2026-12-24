@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace kintai\Tests\Unit\Core\Database;
 
 use Illuminate\Database\Capsule\Manager as Capsule;
+use kintai\Core\Cron\CronJobInterface;
+use kintai\Core\Cron\CronRunner;
 use kintai\Core\Database\ReadMemo;
+use kintai\Core\Repositories\CronTokenRepositoryInterface;
+use kintai\Core\Request;
+use kintai\Core\Response;
 use kintai\Core\Repositories\DatabaseRoleAssignmentRepository;
 use kintai\Core\Repositories\DatabaseRoleRepository;
 use kintai\Core\Repositories\DatabaseUserShiftTypeRateRepository;
@@ -74,6 +79,37 @@ final class ReadMemoTest extends TestCase
         $roles = new DatabaseRoleRepository();
         $roles->getPermissions(3);
         $roles->getPermissions(3);
+
+        $this->assertSame(2, $this->queries());
+    }
+
+    public function testCronJobCalledByUrlReadsTheDatabaseAgain(): void
+    {
+        $tokens = $this->createStub(CronTokenRepositoryInterface::class);
+        $tokens->method('findByToken')->willReturn(['id' => 1, 'job_name' => 'essai']);
+        $runner = new CronRunner($tokens);
+        $runner->register(new class implements CronJobInterface {
+            public function getName(): string
+            {
+                return 'essai';
+            }
+
+            public function run(Request $request): Response
+            {
+                $roles = new DatabaseRoleRepository();
+                $roles->getPermissions(3);
+                $roles->getPermissions(3);
+                return Response::json([]);
+            }
+        });
+        ReadMemo::start($this->db->getConnection());
+
+        $_GET['token'] = 'jeton';
+        try {
+            $runner->run('essai', new Request());
+        } finally {
+            unset($_GET['token']);
+        }
 
         $this->assertSame(2, $this->queries());
     }

@@ -21,7 +21,7 @@ final class DatabaseUserShiftTypeRateRepository implements UserShiftTypeRateRepo
         return ReadMemo::grouped(
             'user_shift_type_rates.user',
             $userId,
-            static fn(): array => EloquentUserShiftTypeRate::where('user_id', $userId)->get()->toArray(),
+            static fn(): array => EloquentUserShiftTypeRate::where('user_id', $userId)->orderBy('id')->get()->toArray(),
             static function (): array {
                 $byUser = [];
                 foreach (EloquentUserShiftTypeRate::orderBy('id')->get()->toArray() as $row) {

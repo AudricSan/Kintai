@@ -22,7 +22,7 @@ final class DatabaseRoleAssignmentRepository implements RoleAssignmentRepository
         return ReadMemo::grouped(
             'role_assignments.user',
             $userId,
-            static fn(): array => EloquentRoleAssignment::where('user_id', $userId)->get()->toArray(),
+            static fn(): array => EloquentRoleAssignment::where('user_id', $userId)->orderBy('id')->get()->toArray(),
             static function (): array {
                 $byUser = [];
                 foreach (EloquentRoleAssignment::orderBy('id')->get()->toArray() as $row) {

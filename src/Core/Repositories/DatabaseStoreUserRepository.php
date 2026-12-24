@@ -27,7 +27,7 @@ final class DatabaseStoreUserRepository implements StoreUserRepositoryInterface
         return ReadMemo::grouped(
             'store_user.user',
             $userId,
-            static fn(): array => EloquentStoreUser::where('user_id', $userId)->get()->toArray(),
+            static fn(): array => EloquentStoreUser::where('user_id', $userId)->orderBy('id')->get()->toArray(),
             static function (): array {
                 $byUser = [];
                 foreach (EloquentStoreUser::orderBy('id')->get()->toArray() as $row) {
