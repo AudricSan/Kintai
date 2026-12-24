@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace kintai\UI\Controller\Api\V1;
 
-use kintai\Contract\Event\OpenShiftClosed;
 use kintai\Core\Api\Paginator;
 use kintai\Core\Auth\PermissionService;
 use kintai\Core\Exceptions\NotFoundException;
-use kintai\Core\Extension\Events;
 use kintai\Core\Repositories\ShiftRepositoryInterface;
 use kintai\Core\Request;
 use kintai\Core\Response;
 use kintai\Core\Services\AuditLogger;
+use kintai\Core\Services\ShiftWriter;
 use kintai\Core\Validation\ApiPayloadRules;
 use kintai\Core\Validation\PayloadValidator;
 
@@ -22,6 +21,7 @@ final class ShiftController
         private readonly ShiftRepositoryInterface $shifts,
         private readonly AuditLogger $auditLogger,
         private readonly PermissionService $permissions,
+        private readonly ShiftWriter $writer,
     ) {}
 
     /** GET /api/v1/shifts?store_id=X&user_id=Y&date=Z&page=1&limit=20 */
@@ -66,13 +66,12 @@ final class ShiftController
     {
         $data = PayloadValidator::validate($request->json() ?? [], ApiPayloadRules::shift());
         $this->permissions->requireOnStore($this->authUser($request), 'shifts.create', $data['store_id']);
-        // Champs calculés dérivés de la date et des heures, jamais pris du client (ils manquaient : erreur SQL).
-        $data += ApiPayloadRules::shiftTiming($data['shift_date'], $data['start_time'], $data['end_time']);
-        if (!empty($data['is_open'])) {
-            $data['user_id'] = null;
+        $refusal = $this->writer->refusal($data, null, $this->forced($request));
+        if ($refusal !== null) {
+            return Response::json($refusal, 409);
         }
 
-        $saved = $this->shifts->save($data);
+        $saved = $this->writer->create($data);
         $this->auditLogger->log($request, 'shift.created', 'shift', resourceId: (int) ($saved['id'] ?? 0) ?: null, details: $data, storeId: (int) $data['store_id']);
         return Response::json($saved, 201);
     }
@@ -84,25 +83,17 @@ final class ShiftController
         $id  = (int) $old['id'];
 
         $data = PayloadValidator::validateUpdate($request->json() ?? [], ApiPayloadRules::shift());
-        // Date ou heures modifiées : les champs calculés suivent.
-        if (array_intersect_key($data, array_flip(['shift_date', 'start_time', 'end_time'])) !== []) {
-            $data += ApiPayloadRules::shiftTiming(
-                $data['shift_date'] ?? (string) $old['shift_date'],
-                $data['start_time'] ?? substr((string) $old['start_time'], 0, 5),
-                $data['end_time'] ?? substr((string) $old['end_time'], 0, 5),
-            );
-        }
         // Déplacer un shift vers un autre magasin exige aussi le droit sur la destination.
         if (isset($data['store_id']) && (int) $data['store_id'] !== (int) $old['store_id']) {
             $this->permissions->requireOnStore($this->authUser($request), 'shifts.update', $data['store_id']);
         }
 
-        $saved = $this->shifts->save(array_merge($data, ['id' => $id]));
-        // Shift retiré de la bourse (contrat 1.17) : les bundles qui l'écoutent (shift-claim) l'apprennent.
-        if (!empty($old['is_open']) && array_key_exists('is_open', $data) && empty($data['is_open'])) {
-            $authId = (int) ($this->authUser($request)['id'] ?? 0);
-            Events::current()->dispatch(new OpenShiftClosed($saved, $authId > 0 ? $authId : null));
+        $refusal = $this->writer->refusal(array_merge($old, $data), $old, $this->forced($request));
+        if ($refusal !== null) {
+            return Response::json($refusal, 409);
         }
+
+        $saved = $this->writer->update($old, $data, (int) ($this->authUser($request)['id'] ?? 0));
         $this->auditLogger->logUpdate($request, 'shift.updated', 'shift', resourceId: $id, oldData: $old, newData: $saved, extraContext: $data, storeId: (int) ($saved['store_id'] ?? 0) ?: null);
         return Response::json($saved);
     }
@@ -113,9 +104,15 @@ final class ShiftController
         $old = $this->requireShift($request, 'shifts.delete');
         $id  = (int) $old['id'];
 
-        $this->shifts->delete($id);
+        $this->writer->delete($old);
         $this->auditLogger->log($request, 'shift.deleted', 'shift', resourceId: $id, storeId: (int) $old['store_id'] ?: null);
         return Response::empty();
+    }
+
+    /** « force_availability » dans le corps : l'appelant confirme malgré l'avertissement (409 avec un « code »). */
+    private function forced(Request $request): bool
+    {
+        return !empty(($request->json() ?? [])['force_availability']);
     }
 
     private function authUser(Request $request): array

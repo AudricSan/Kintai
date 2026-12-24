@@ -6,14 +6,11 @@ namespace kintai\UI\Controller\Web\Scheduling;
 
 use kintai\Core\Exceptions\ForbiddenException;
 use kintai\Core\Exceptions\NotFoundException;
-use kintai\Core\Services\NotificationService;
+use kintai\Core\Exceptions\ValidationException;
 use kintai\Core\Repositories\ShiftRepositoryInterface;
 use kintai\Core\Repositories\ShiftTypeRepositoryInterface;
 use kintai\Core\Repositories\StoreRepositoryInterface;
 use kintai\Core\Repositories\StoreUserRepositoryInterface;
-use kintai\Contract\Event\OpenShiftClosed;
-use kintai\Core\Extension\Absences;
-use kintai\Core\Extension\Events;
 use kintai\Core\Extension\ShiftFormSections;
 use kintai\Core\Repositories\UserRepositoryInterface;
 use kintai\Core\Repositories\UserShiftTypeRateRepositoryInterface;
@@ -21,9 +18,8 @@ use kintai\Core\Request;
 use kintai\Core\Response;
 use kintai\Core\Auth\PermissionService;
 use kintai\Core\Services\AuditLogger;
-use kintai\Core\Services\AvailabilityGuard;
-use kintai\Core\Services\Log;
 use kintai\Core\Services\ShiftWageCalculator;
+use kintai\Core\Services\ShiftWriter;
 use kintai\UI\ViewRenderer;
 use kintai\UI\Controller\Web\HasAdminAccess;
 use kintai\Core\Services\ShiftServiceInterface;
@@ -41,10 +37,9 @@ final class AdminShiftController
         private readonly StoreUserRepositoryInterface $storeUsers,
         private readonly UserShiftTypeRateRepositoryInterface $userRates,
         private readonly AuditLogger $auditLogger,
-        private readonly NotificationService $notifs,
         private readonly ShiftServiceInterface $shiftService,
         private readonly PermissionService $permissions,
-        private readonly AvailabilityGuard $availabilityGuard,
+        private readonly ShiftWriter $writer,
     ) {}
 
     /** @return array<int, array> id => type, pour les stores gérés (ou tous si Owner). */
@@ -69,66 +64,19 @@ final class AdminShiftController
         return $field === 'net_minutes_override' ? (int) $raw : (float) $raw;
     }
 
-    /**
-     * Vrai si l'utilisateur a un congé approuvé couvrant la date de shift donnée.
-     */
-    private function hasApprovedTimeoffConflict(int $userId, string $shiftDate): bool
-    {
-        if ($userId <= 0 || $shiftDate === '') {
-            return false;
-        }
-        // Absences lues à travers les fournisseurs (Bundle::absenceProviders()) ; aucune sans bundle timeoff.
-        foreach (Absences::current()->forUser($userId) as $req) {
-            if (($req['status'] ?? '') !== 'approved') continue;
-            if (($req['start_date'] ?? '') <= $shiftDate && $shiftDate <= ($req['end_date'] ?? '')) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Données de l'encadré « employé non disponible » si l'employé s'est déclaré indisponible ce jour-là, sinon null.
-     * Un avertissement, jamais un blocage : le manager peut forcer l'horaire (force_availability).
-     *
-     * @return array{user_name: string, weekday: string, date: string}|null
-     */
-    private function availabilityConflict(int $userId, int $storeId, string $shiftDate): ?array
-    {
-        $weekday = $this->availabilityGuard->unavailableWeekday($userId, $storeId, $shiftDate);
-        if ($weekday === null) {
-            return null;
-        }
-
-        $user = $this->users->findById($userId) ?? [];
-        $days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-
-        return [
-            'user_name' => (string) ($user['display_name'] ?? $user['email'] ?? ('#' . $userId)),
-            'weekday'   => __($days[$weekday - 1]),
-            'date'      => $shiftDate,
-        ];
-    }
-
-    /** Phrase de l'avertissement (formulaire et réponses JSON). */
-    private function availabilityMessage(array $conflict): string
-    {
-        return __('shift_availability_conflict', ['name' => $conflict['user_name'], 'weekday' => $conflict['weekday'], 'date' => $conflict['date']]);
-    }
-
-    /** Vrai si le manager a choisi de forcer l'horaire malgré l'indisponibilité de l'employé. */
-    private function availabilityForced(Request $request): bool
+    /** Vrai si le manager a choisi de forcer l'horaire malgré l'avertissement. */
+    private function warningForced(Request $request): bool
     {
         return $request->post('force_availability', '') === '1';
     }
 
     /**
-     * Réaffiche le formulaire de shift, valeurs saisies conservées, avec l'encadré rouge « employé non disponible » et
-     * ses deux boutons (Annuler, Forcer l'horaire).
+     * Réaffiche le formulaire de shift, valeurs saisies conservées, avec l'avertissement et ses deux boutons (Annuler,
+     * Forcer l'horaire).
      *
-     * @param array{user_name: string, weekday: string, date: string} $conflict
+     * @param array{code: string, message: string} $warning
      */
-    private function shiftFormWithAvailabilityConflict(Request $request, string $mode, array $shift, array $conflict): Response
+    private function shiftFormWithWarning(Request $request, string $mode, array $shift, array $warning): Response
     {
         $managedIds = $this->managedIds($request);
         $allUsers   = $managedIds !== null
@@ -143,8 +91,7 @@ final class AdminShiftController
             'all_stores'            => $this->availableStores($managedIds),
             'all_types'             => $this->shiftTypesForManaged($managedIds),
             'redirect_to'           => safe_redirect_path((string) $request->post('redirect_to', ''), ''),
-            'availability_conflict' => $conflict,
-            'availability_message'  => $this->availabilityMessage($conflict),
+            'shift_warning'         => $warning['message'],
         ], 'layout.app'));
     }
 
@@ -158,52 +105,6 @@ final class AdminShiftController
             }
         }
         return $fields;
-    }
-
-    /**
-     * Valeurs de remplacement (:date/:start/:end/:store) pour les notifications
-     * shift_assigned/shift_updated/shift_deleted — une notification "vous avez un
-     * nouveau shift" sans indiquer lequel obligeait l'employé à aller vérifier son
-     * planning pour comprendre de quoi il s'agit.
-     */
-    private function shiftNotificationReplace(string $shiftDate, string $startTime, string $endTime, int $storeId): array
-    {
-        $store = $this->stores->findById($storeId);
-        return [
-            'date'  => $shiftDate,
-            'start' => substr($startTime, 0, 5),
-            'end'   => substr($endTime, 0, 5),
-            'store' => $store['name'] ?? '',
-        ];
-    }
-
-    /**
-     * Lien de la notification vers la journée concernée du planning personnel de
-     * l'employé — permet de cliquer la notification pour aller directement voir le
-     * shift, au lieu de devoir le retrouver soi-même dans son planning.
-     */
-    private function shiftNotificationLink(string $shiftDate, int $shiftId = 0): string
-    {
-        // highlight : le shift concerné est mis en évidence dans la vue jour (absent pour un shift supprimé).
-        return '/employee/shifts/day?start=' . $shiftDate . ($shiftId > 0 ? '&highlight=' . $shiftId : '');
-    }
-
-    /**
-     * Type de shift dominant (le plus de minutes) calculé automatiquement depuis
-     * le chevauchement horaire entre start_time/end_time et les types actifs du
-     * store — remplace l'ancien choix manuel unique. Utilisé uniquement pour
-     * l'affichage (couleur/étiquette) ; la facturation réelle est recalculée par
-     * tranche à la lecture des rapports via ShiftWageCalculator::costOf().
-     */
-    private function dominantShiftTypeId(int $storeId, string $startTime, string $endTime, int $netMinutes): ?int
-    {
-        $result = (new ShiftWageCalculator())->calculate(
-            $startTime,
-            $endTime,
-            $this->shiftTypes->findActive($storeId),
-            $netMinutes
-        );
-        return $result['dominant_type_id'];
     }
 
     public function shifts(Request $request): Response
@@ -712,81 +613,38 @@ final class AdminShiftController
         $storeId = (int) $request->post('store_id', 0);
         $this->assertStoreAccess($request, $storeId);
 
-        $startTime = $request->post('start_time', '08:00');
-        $endTime   = $request->post('end_time', '16:00');
-
-        $shiftDate = $request->post('shift_date', '');
-
-        $start = strtotime($startTime);
-        $end   = strtotime($endTime);
-        $duration = (int) (($end - $start) / 60);
-        if ($duration < 0) {
-            $duration += 24 * 60;
-        }
-        $crossMidnight = ($end < $start) ? 1 : 0;
-        $endsDate = $crossMidnight ? date('Y-m-d', strtotime($shiftDate . ' +1 day')) : $shiftDate;
-
         // Champs des sections de bundles (bourse aux shifts…, contrat 1.17) : pris en compte seulement s'ils sont déclarés.
         $sectionFields = ShiftFormSections::current()->fields();
-        $isOpen = in_array('is_open', $sectionFields, true) && $request->post('is_open') === '1';
-        $uid    = (int) $request->post('user_id', 0);
-
-        if (!$isOpen && $uid > 0 && $this->hasApprovedTimeoffConflict($uid, $shiftDate)) {
-            return Response::redirect($this->base() . '/admin/shifts/create?error=timeoff_conflict&store_id=' . $storeId);
-        }
-
-        if (!$isOpen && $uid > 0 && !$this->availabilityForced($request)) {
-            $conflict = $this->availabilityConflict($uid, $storeId, $shiftDate);
-            if ($conflict !== null) {
-                return $this->shiftFormWithAvailabilityConflict($request, 'create', $this->postedShiftFields($request), $conflict);
-            }
-        }
-
-        $pauseMinutes = (int) $request->post('pause_minutes', 0);
-        $shiftTypeId  = $this->dominantShiftTypeId($storeId, $startTime, $endTime, max(0, $duration - $pauseMinutes));
-
-        $saved = $this->shifts->save([
-            'store_id'         => $storeId,
-            'user_id'          => ($isOpen || $uid === 0) ? null : $uid,
-            'shift_type_id'    => $shiftTypeId,
-            'shift_date'       => $shiftDate,
-            'start_time'       => $startTime,
-            'end_time'         => $endTime,
-            'duration_minutes' => $duration,
-            'pause_minutes'    => $pauseMinutes,
-            'cross_midnight'   => $crossMidnight,
-            'starts_at'        => $shiftDate . ' ' . $startTime . ':00',
-            'ends_at'          => $endsDate  . ' ' . $endTime   . ':00',
-            'notes'            => $request->post('notes', '') ?: null,
-            'is_open'          => $isOpen ? 1 : 0,
-            'open_shift_note'  => in_array('open_shift_note', $sectionFields, true) ? ($request->post('open_shift_note', '') ?: null) : null,
+        $data = ShiftWriter::normalize([
+            'store_id'             => $storeId,
+            'user_id'              => (int) $request->post('user_id', 0),
+            'shift_date'           => $request->post('shift_date', ''),
+            'start_time'           => $request->post('start_time', '08:00'),
+            'end_time'             => $request->post('end_time', '16:00'),
+            'pause_minutes'        => $request->post('pause_minutes', '') ?: 0,
+            'notes'                => $request->post('notes', '') ?: null,
+            'is_open'              => in_array('is_open', $sectionFields, true) && $request->post('is_open') === '1' ? 1 : 0,
+            'open_shift_note'      => in_array('open_shift_note', $sectionFields, true) ? ($request->post('open_shift_note', '') ?: null) : null,
             'hourly_rate_override' => $this->postedOverride($request, 'hourly_rate_override'),
             'net_minutes_override' => $this->postedOverride($request, 'net_minutes_override'),
         ]);
 
+        if ($this->writer->isOnLeave($data)) {
+            return Response::redirect($this->base() . '/admin/shifts/create?error=timeoff_conflict&store_id=' . $storeId);
+        }
+        $warning = $this->warningForced($request) ? null : $this->writer->warning($data);
+        if ($warning !== null) {
+            return $this->shiftFormWithWarning($request, 'create', $this->postedShiftFields($request), $warning);
+        }
+
+        $saved = $this->writer->create($data);
+
         $this->auditLogger->log($request, 'shift.created', 'shift', (int) ($saved['id'] ?? 0), [
             'store_id' => $storeId,
-            'shift_date' => $shiftDate,
-            'start' => $startTime,
-            'end' => $endTime,
+            'shift_date' => $data['shift_date'],
+            'start' => $data['start_time'],
+            'end' => $data['end_time'],
         ], $storeId);
-
-        // Le shift est déjà sauvegardé (et audité) à ce stade : un échec de notification
-        // ne doit pas transformer une action réussie en 500 générique côté utilisateur.
-        if (!$isOpen && $uid > 0) {
-            try {
-                $this->notifs->notify(
-                    $uid,
-                    'shift_assigned',
-                    'notif_shift_assigned_body',
-                    $this->shiftNotificationReplace($shiftDate, $startTime, $endTime, $storeId),
-                    (int) ($saved['id'] ?? 0),
-                    $this->shiftNotificationLink($shiftDate, (int) ($saved['id'] ?? 0))
-                );
-            } catch (\Throwable $e) {
-                Log::warning('shift_notify_failed', ['shift_id' => (int) ($saved['id'] ?? 0), 'user_id' => $uid, 'error' => $e->getMessage()]);
-            }
-        }
 
         $redirectTo = safe_redirect_path((string) $request->post('redirect_to', ''), '');
         if ($redirectTo !== '') {
@@ -830,7 +688,6 @@ final class AdminShiftController
             throw new NotFoundException(__('error_shift_not_found'));
         }
         $this->assertStoreAccess($request, (int) $shift['store_id']);
-        $old = $shift;
 
         $newStoreId = (int) $request->post('store_id', $shift['store_id']);
         // Vérifier aussi le store cible si changement
@@ -838,110 +695,45 @@ final class AdminShiftController
             $this->assertStoreAccess($request, $newStoreId);
         }
 
-        $startTime = $request->post('start_time', $shift['start_time']);
-        $endTime   = $request->post('end_time', $shift['end_time']);
-
-        $start = strtotime($startTime);
-        $end   = strtotime($endTime);
-        $duration = (int) (($end - $start) / 60);
-        if ($duration < 0) {
-            $duration += 24 * 60;
-        }
-        $crossMidnight = ($end < $start) ? 1 : 0;
-
-        $shiftDate = $request->post('shift_date', $shift['shift_date'] ?? '');
-        $endsDate  = $crossMidnight ? date('Y-m-d', strtotime($shiftDate . ' +1 day')) : $shiftDate;
-
         // Champs des sections de bundles (bourse aux shifts…, contrat 1.17), seulement s'ils sont déclarés ; champ absent :
         // état actuel conservé (audit du 13/10/2026, M12).
         $sectionFields = ShiftFormSections::current()->fields();
-        $wasOpen = (int) ($shift['is_open'] ?? 0) === 1;
-        $isOpen  = in_array('is_open', $sectionFields, true)
-            ? $request->postFlag('is_open', $shift['is_open'] ?? 0) === 1
-            : $wasOpen;
+        $changes = [
+            'store_id'      => $newStoreId,
+            'user_id'       => (int) $request->post('user_id', $shift['user_id']),
+            'shift_date'    => $request->post('shift_date', $shift['shift_date'] ?? ''),
+            'start_time'    => $request->post('start_time', $shift['start_time']),
+            'end_time'      => $request->post('end_time', $shift['end_time']),
+            'pause_minutes' => $request->post('pause_minutes', $shift['pause_minutes'] ?? 0) ?: 0,
+            'is_open'       => in_array('is_open', $sectionFields, true)
+                ? $request->postFlag('is_open', $shift['is_open'] ?? 0)
+                : (int) ($shift['is_open'] ?? 0),
+        ];
+        if ($request->hasPost('notes')) {
+            $changes['notes'] = $request->post('notes', '') ?: null;
+        }
+        if (in_array('open_shift_note', $sectionFields, true) && $request->hasPost('open_shift_note')) {
+            $changes['open_shift_note'] = $request->post('open_shift_note', '') ?: null;
+        }
+        foreach (['hourly_rate_override', 'net_minutes_override'] as $field) {
+            if ($request->hasPost($field)) {
+                $changes[$field] = $this->postedOverride($request, $field);
+            }
+        }
+        $changes = ShiftWriter::normalize($changes);
+        $target  = array_merge($shift, $changes);
 
-        $targetUid = $isOpen ? 0 : (int) $request->post('user_id', $shift['user_id']);
-        if (!$isOpen && $targetUid > 0 && $this->hasApprovedTimeoffConflict($targetUid, $shiftDate)) {
+        if ($this->writer->isOnLeave($target)) {
             return Response::redirect($this->base() . '/admin/shifts/' . $shift['id'] . '/edit?error=timeoff_conflict');
         }
-
-        // Seulement quand la personne ou la date change : une simple retouche d'horaire ne doit pas redemander.
-        $moved = $targetUid !== (int) ($shift['user_id'] ?? 0) || $shiftDate !== (string) ($shift['shift_date'] ?? '');
-        if (!$isOpen && $targetUid > 0 && $moved && !$this->availabilityForced($request)) {
-            $conflict = $this->availabilityConflict($targetUid, $newStoreId, $shiftDate);
-            if ($conflict !== null) {
-                return $this->shiftFormWithAvailabilityConflict($request, 'edit', array_merge($shift, $this->postedShiftFields($request)), $conflict);
-            }
+        $warning = $this->warningForced($request) ? null : $this->writer->warning($target, $shift);
+        if ($warning !== null) {
+            return $this->shiftFormWithWarning($request, 'edit', array_merge($shift, $this->postedShiftFields($request)), $warning);
         }
 
-        $pauseMinutes = (int) $request->post('pause_minutes', $shift['pause_minutes'] ?? 0);
-        $shiftTypeId  = $this->dominantShiftTypeId($newStoreId, $startTime, $endTime, max(0, $duration - $pauseMinutes));
+        $saved = $this->writer->update($shift, $changes, $this->actorId($request));
 
-        $saved = $this->shifts->save(array_merge($shift, [
-            'store_id'         => $newStoreId,
-            'user_id'          => $isOpen ? null : $targetUid,
-            'shift_type_id'    => $shiftTypeId,
-            'shift_date'       => $shiftDate,
-            'start_time'       => $startTime,
-            'end_time'         => $endTime,
-            'duration_minutes' => $duration,
-            'pause_minutes'    => $pauseMinutes,
-            'cross_midnight'   => $crossMidnight,
-            'starts_at'        => $shiftDate . ' ' . $startTime . ':00',
-            'ends_at'          => $endsDate  . ' ' . $endTime   . ':00',
-            'notes'            => $request->hasPost('notes') ? ($request->post('notes', '') ?: null) : ($shift['notes'] ?? null),
-            'is_open'          => $isOpen ? 1 : 0,
-            'open_shift_note'  => in_array('open_shift_note', $sectionFields, true) && $request->hasPost('open_shift_note') ? ($request->post('open_shift_note', '') ?: null) : ($shift['open_shift_note'] ?? null),
-            'hourly_rate_override' => $request->hasPost('hourly_rate_override') ? $this->postedOverride($request, 'hourly_rate_override') : ($shift['hourly_rate_override'] ?? null),
-            'net_minutes_override' => $request->hasPost('net_minutes_override') ? $this->postedOverride($request, 'net_minutes_override') : ($shift['net_minutes_override'] ?? null),
-        ]));
-
-        $this->auditLogger->logUpdate($request, 'shift.updated', 'shift', (int) $shift['id'], $old, $saved, [], $newStoreId);
-
-        // Shift retiré de la bourse : les bundles qui l'écoutent (shift-claim retire les candidatures en attente).
-        if ($wasOpen && !$isOpen) {
-            $authId = (int) ($request->getAttribute('auth_user')['id'] ?? 0);
-            Events::current()->dispatch(new OpenShiftClosed($saved, $authId > 0 ? $authId : null));
-        }
-
-        $newUid    = $isOpen ? 0 : (int) $request->post('user_id', $shift['user_id']);
-        $prevUid   = (int) ($shift['user_id'] ?? 0);
-        if (!$isOpen && $newUid > 0 && $newUid !== $prevUid) {
-            try {
-                $this->notifs->notify(
-                    $newUid,
-                    'shift_assigned',
-                    'notif_shift_assigned_body',
-                    $this->shiftNotificationReplace($shiftDate, $startTime, $endTime, $newStoreId),
-                    (int) $shift['id'],
-                    $this->shiftNotificationLink($shiftDate, (int) $shift['id'])
-                );
-            } catch (\Throwable $e) {
-                Log::warning('shift_notify_failed', ['shift_id' => (int) $shift['id'], 'user_id' => $newUid, 'error' => $e->getMessage()]);
-            }
-        } elseif (!$isOpen && $newUid > 0 && $newUid === $prevUid) {
-            // Même employé conservé : le prévenir quand même si la date/l'horaire/le
-            // store a réellement changé — un shift déplacé sans réassignation restait
-            // jusqu'ici silencieux (seul un changement d'employé notifiait).
-            $rescheduled = $old['shift_date'] !== $saved['shift_date']
-                || $old['start_time'] !== $saved['start_time']
-                || $old['end_time'] !== $saved['end_time']
-                || (int) ($old['store_id'] ?? 0) !== (int) ($saved['store_id'] ?? 0);
-            if ($rescheduled) {
-                try {
-                    $this->notifs->notify(
-                        $newUid,
-                        'shift_updated',
-                        'notif_shift_updated_body',
-                        $this->shiftNotificationReplace($shiftDate, $startTime, $endTime, $newStoreId),
-                        (int) $shift['id'],
-                        $this->shiftNotificationLink($shiftDate, (int) $shift['id'])
-                    );
-                } catch (\Throwable $e) {
-                    Log::warning('shift_notify_failed', ['shift_id' => (int) $shift['id'], 'user_id' => $newUid, 'error' => $e->getMessage()]);
-                }
-            }
-        }
+        $this->auditLogger->logUpdate($request, 'shift.updated', 'shift', (int) $shift['id'], $shift, $saved, [], $newStoreId);
 
         $redirectTo = safe_redirect_path((string) $request->post('redirect_to', ''), '');
         if ($redirectTo !== '') {
@@ -952,33 +744,9 @@ final class AdminShiftController
         return Response::redirect($this->base() . '/admin/shifts?success=updated');
     }
 
-    /**
-     * Prévient l'employé qu'un de ses shifts a été supprimé (suppression directe ou résolution d'un conflit). Le shift
-     * est déjà supprimé et audité à ce stade : un échec de notification ne doit pas transformer une action réussie en
-     * 500 générique côté utilisateur.
-     */
-    private function notifyShiftDeleted(array $shift): void
+    private function actorId(Request $request): ?int
     {
-        if (empty($shift['user_id'])) {
-            return;
-        }
-        try {
-            $this->notifs->notify(
-                (int) $shift['user_id'],
-                'shift_deleted',
-                'notif_shift_deleted_body',
-                $this->shiftNotificationReplace(
-                    $shift['shift_date'] ?? '',
-                    $shift['start_time'] ?? '',
-                    $shift['end_time'] ?? '',
-                    (int) ($shift['store_id'] ?? 0)
-                ),
-                shift_day_reference((string) ($shift['shift_date'] ?? '')),
-                $this->shiftNotificationLink($shift['shift_date'] ?? '')
-            );
-        } catch (\Throwable $e) {
-            Log::warning('shift_notify_failed', ['shift_id' => $shift['id'] ?? null, 'user_id' => $shift['user_id'], 'error' => $e->getMessage()]);
-        }
+        return (int) ($request->getAttribute('auth_user')['id'] ?? 0) ?: null;
     }
 
     public function deleteShift(Request $request): Response
@@ -987,15 +755,11 @@ final class AdminShiftController
         $shift = $this->shifts->findById($id);
         if ($shift !== null) {
             $this->assertStoreAccess($request, (int) $shift['store_id']);
+            $this->writer->delete($shift);
         }
-        $this->shifts->delete($id);
         $this->auditLogger->log($request, 'shift.deleted', 'shift', $id, [
             'shift_date' => $shift['shift_date'] ?? null,
         ], $shift ? (int) $shift['store_id'] : null);
-
-        if ($shift !== null) {
-            $this->notifyShiftDeleted($shift);
-        }
 
         $redirectTo = safe_redirect_path((string) $request->post('redirect_to', ''), '');
         if ($redirectTo !== '') {
@@ -1029,29 +793,9 @@ final class AdminShiftController
             // Vérification d'accès au store
             $storeId = (int) ($shift['store_id'] ?? 0);
             if ($managedIds !== null && !in_array($storeId, $managedIds, true)) continue;
-            $this->shifts->delete($id);
+            $this->writer->delete($shift);
             $deletedIds[] = $id;
             $deleted++;
-
-            if (!empty($shift['user_id'])) {
-                try {
-                    $this->notifs->notify(
-                        (int) $shift['user_id'],
-                        'shift_deleted',
-                        'notif_shift_deleted_body',
-                        $this->shiftNotificationReplace(
-                            $shift['shift_date'] ?? '',
-                            $shift['start_time'] ?? '',
-                            $shift['end_time'] ?? '',
-                            $storeId
-                        ),
-                        shift_day_reference((string) ($shift['shift_date'] ?? '')),
-                        $this->shiftNotificationLink($shift['shift_date'] ?? '')
-                    );
-                } catch (\Throwable $e) {
-                    Log::warning('shift_notify_failed', ['shift_id' => $id, 'user_id' => $shift['user_id'], 'error' => $e->getMessage()]);
-                }
-            }
         }
 
         if ($deleted > 0) {
@@ -1086,61 +830,35 @@ final class AdminShiftController
             return Response::json(['error' => __('error_access_denied')], 403);
         }
 
-        $shiftDate = $body['shift_date'] ?? '';
-        $startTime = $body['start_time'] ?? '08:00';
-        $endTime   = $body['end_time']   ?? '16:00';
-
-        $start         = strtotime($startTime);
-        $end           = strtotime($endTime);
-        $duration      = (int) (($end - $start) / 60);
-        if ($duration < 0) $duration += 24 * 60;
-        $crossMidnight = ($end < $start) ? 1 : 0;
-        $endsDate      = $crossMidnight
-            ? date('Y-m-d', strtotime($shiftDate . ' +1 day'))
-            : $shiftDate;
-
-        $pauseMin    = (int) ($body['pause_minutes'] ?? 0);
-        $notes       = trim($body['notes'] ?? '') ?: null;
         $sectionFields = ShiftFormSections::current()->fields();
-        $openNote    = in_array('open_shift_note', $sectionFields, true) ? (trim($body['open_shift_note'] ?? '') ?: null) : null;
-        $isOpen      = in_array('is_open', $sectionFields, true) && !empty($body['is_open']) ? 1 : 0;
-        $bodyUid     = (int) ($body['user_id'] ?? 0);
-
-        if (!$isOpen && $bodyUid > 0 && $this->hasApprovedTimeoffConflict($bodyUid, $shiftDate)) {
-            return Response::json(['error' => __('shift_timeoff_conflict')], 409);
+        try {
+            $data = ShiftWriter::normalize([
+                'store_id'        => $storeId,
+                'user_id'         => (int) ($body['user_id'] ?? 0),
+                'shift_date'      => $body['shift_date'] ?? '',
+                'start_time'      => $body['start_time'] ?? '08:00',
+                'end_time'        => $body['end_time'] ?? '16:00',
+                'pause_minutes'   => $body['pause_minutes'] ?? 0,
+                'notes'           => trim($body['notes'] ?? '') ?: null,
+                'open_shift_note' => in_array('open_shift_note', $sectionFields, true) ? (trim($body['open_shift_note'] ?? '') ?: null) : null,
+                'is_open'         => in_array('is_open', $sectionFields, true) && !empty($body['is_open']) ? 1 : 0,
+            ]);
+        } catch (ValidationException $e) {
+            return Response::json(['error' => $e->getMessage()], 422);
         }
 
-        if (!$isOpen && $bodyUid > 0 && empty($body['force_availability'])) {
-            $conflict = $this->availabilityConflict($bodyUid, $storeId, $shiftDate);
-            if ($conflict !== null) {
-                return Response::json(['error' => $this->availabilityMessage($conflict), 'code' => 'availability_conflict'], 409);
-            }
+        $refusal = $this->writer->refusal($data, null, !empty($body['force_availability']));
+        if ($refusal !== null) {
+            return Response::json($refusal, 409);
         }
 
-        $shiftTypeId = $this->dominantShiftTypeId($storeId, $startTime, $endTime, max(0, $duration - $pauseMin));
-
-        $saved = $this->shifts->save([
-            'store_id'         => $storeId,
-            'user_id'          => (int) ($body['user_id'] ?? 0),
-            'shift_type_id'    => $shiftTypeId,
-            'shift_date'       => $shiftDate,
-            'start_time'       => $startTime,
-            'end_time'         => $endTime,
-            'duration_minutes' => $duration,
-            'pause_minutes'    => $pauseMin,
-            'cross_midnight'   => $crossMidnight,
-            'starts_at'        => $shiftDate . ' ' . $startTime . ':00',
-            'ends_at'          => $endsDate  . ' ' . $endTime   . ':00',
-            'notes'            => $notes,
-            'open_shift_note'  => $openNote,
-            'is_open'          => $isOpen,
-        ]);
+        $saved = $this->writer->create($data);
 
         $this->auditLogger->log($request, 'shift.created', 'shift', (int) ($saved['id'] ?? 0), [
             'store_id' => $storeId,
-            'shift_date' => $shiftDate,
-            'start' => $startTime,
-            'end' => $endTime,
+            'shift_date' => $data['shift_date'],
+            'start' => $data['start_time'],
+            'end' => $data['end_time'],
             'via' => 'drag',
         ], $storeId);
 
@@ -1304,9 +1022,8 @@ final class AdminShiftController
                 if ($idKeep === $idDelete || !self::shiftsOverlap($shiftKeep, $shiftDelete)) {
                     throw new ForbiddenException(__('error_shifts_not_in_conflict'));
                 }
-                $this->shifts->delete($idDelete);
+                $this->writer->delete($shiftDelete);
                 $this->auditLogger->logUpdate($request, 'shift.conflict_resolved', 'shift', $idKeep, $shiftDelete, $shiftKeep, ['kept_id' => $idKeep, 'deleted_id' => $idDelete], (int) $shiftKeep['store_id']);
-                $this->notifyShiftDeleted($shiftDelete);
             }
 
             $qs = http_build_query(array_filter([
@@ -1380,7 +1097,7 @@ final class AdminShiftController
             $shift = $this->shifts->findById($idDel);
             if (!$shift) continue;
             $deletedShifts[] = $shift;
-            $this->shifts->delete($idDel);
+            $this->writer->delete($shift);
             $deleted++;
         }
 
@@ -1388,9 +1105,6 @@ final class AdminShiftController
             'month' => $month,
             'store_id' => $storeId,
         ], $storeId ?: null);
-        foreach ($deletedShifts as $shift) {
-            $this->notifyShiftDeleted($shift);
-        }
 
         $qs = http_build_query(array_filter([
             'month'    => $month,
@@ -1440,52 +1154,27 @@ final class AdminShiftController
         } catch (ForbiddenException) {
             return Response::json(['error' => __('error_access_denied')], 403);
         }
-        $old = $shift;
 
-        $body      = $request->json() ?? [];
-        $shiftDate = $body['shift_date'] ?? $shift['shift_date'];
-        $startTime = $body['start_time'] ?? $shift['start_time'];
-        $endTime   = $body['end_time']   ?? $shift['end_time'];
-
-        $start         = strtotime($startTime);
-        $end           = strtotime($endTime);
-        $duration      = (int) (($end - $start) / 60);
-        if ($duration < 0) $duration += 24 * 60;
-        $crossMidnight = ($end < $start) ? 1 : 0;
-        $endsDate      = $crossMidnight
-            ? date('Y-m-d', strtotime($shiftDate . ' +1 day'))
-            : $shiftDate;
-
-        $moveUid = (int) ($shift['user_id'] ?? 0);
-        if (empty($shift['is_open']) && $moveUid > 0 && $this->hasApprovedTimeoffConflict($moveUid, $shiftDate)) {
-            return Response::json(['error' => __('shift_timeoff_conflict')], 409);
+        $body = $request->json() ?? [];
+        try {
+            $changes = ShiftWriter::normalize([
+                'shift_date' => $body['shift_date'] ?? $shift['shift_date'],
+                'start_time' => $body['start_time'] ?? $shift['start_time'],
+                'end_time'   => $body['end_time'] ?? $shift['end_time'],
+            ]);
+        } catch (ValidationException $e) {
+            return Response::json(['error' => $e->getMessage()], 422);
         }
 
-        if (empty($shift['is_open']) && $moveUid > 0 && $shiftDate !== (string) ($shift['shift_date'] ?? '') && empty($body['force_availability'])) {
-            $conflict = $this->availabilityConflict($moveUid, (int) $shift['store_id'], $shiftDate);
-            if ($conflict !== null) {
-                return Response::json(['error' => $this->availabilityMessage($conflict), 'code' => 'availability_conflict'], 409);
-            }
+        $refusal = $this->writer->refusal(array_merge($shift, $changes), $shift, !empty($body['force_availability']));
+        if ($refusal !== null) {
+            return Response::json($refusal, 409);
         }
 
-        $saved = $this->shifts->save(array_merge($shift, [
-            'shift_date'       => $shiftDate,
-            'start_time'       => $startTime,
-            'end_time'         => $endTime,
-            'duration_minutes' => $duration,
-            'cross_midnight'   => $crossMidnight,
-            'starts_at'        => $shiftDate . ' ' . $startTime . ':00',
-            'ends_at'          => $endsDate  . ' ' . $endTime   . ':00',
-        ]));
+        $saved = $this->writer->update($shift, $changes, $this->actorId($request));
 
-        $this->auditLogger->logUpdate($request, 'shift.moved', 'shift', (int) $shift['id'], $old, $saved, [], (int) $shift['store_id']);
+        $this->auditLogger->logUpdate($request, 'shift.moved', 'shift', (int) $shift['id'], $shift, $saved, [], (int) $shift['store_id']);
 
         return Response::json($saved);
     }
-
-    /**
-     * POST /admin/shifts/quick — création rapide d'un shift via drag & drop.
-     * Corps JSON : { store_id, user_id, shift_date, start_time, end_time, shift_type_id? }
-     * Retourne le shift créé en JSON (201).
-     */
 }

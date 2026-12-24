@@ -21,7 +21,14 @@ All notable changes to Kintai are documented here.
 - Licensing: `LICENSE_BYPASS=true` in `.env` lifts the free-plan limits (stores, employees, active bundles) without a license key or any network call, for development and demos. Off by default.
 - Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
 
+### Changed
+- Shifts: moving a shift by drag and drop, quick creation in the timeline, and the API (create, update, delete) now **notify the employee**, as the form already did. The Excel import stays silent.
+- Shifts: assigning a shift to someone who is not a member of the store now asks for confirmation (form and timeline). Existing shifts in that situation can still be edited.
+- API: creating or updating a shift now follows the same rules as the planning. An approved leave is refused (`409`); an employee outside the store (`not_store_member`) or unavailable that day (`availability_conflict`) also answers `409`, and `force_availability: true` confirms.
+- Shifts: the form, the timeline, the import and the API now save through a single service, `ShiftWriter`. Moving a shift also updates its displayed type, and the API fills it in when none is given.
+
 ### Fixed
+- Shifts: the web forms, drag and drop and the Excel import now refuse impossible dates and times instead of saving them. An import row with an unreadable time is skipped.
 - Backups: a backup that could not be written completely (full disk, locked or unreadable file) is now reported as a failure and its archive deleted, instead of being announced as successful. The database is copied through SQLite or a MySQL snapshot, so a write in progress can no longer end up half-saved. A data reset is refused when its backup fails.
 - Backups: restoring checks the archive before touching anything (readable, contains a sound database, same database type), runs in maintenance mode, and keeps the current data if it fails: single transaction on SQLite, automatic return to the previous database on MySQL, and uploaded files put back in both cases. Tables created since the backup are removed. SQLite instances with a custom database path are now backed up and restored from that path.
 - Bundles: a bundle that throws while it is read, registered or booted (syntax error, missing class, exception) no longer takes the whole application down. It is set aside with its routes, the other bundles keep working, and `/admin/bundles` shows the error. A PHP fatal error, such as a missing abstract method, still cannot be caught.

@@ -66,6 +66,7 @@ final class AdminShiftImportControllerTest extends TestCase
                 new AuditLogger(),
                 $this->importAliases,
                 $roleSync,
+                $this->writer($this->shifts),
             );
         }
 
@@ -273,5 +274,61 @@ final class AdminShiftImportControllerTest extends TestCase
         $request->setAttribute('managed_store_ids', null);
 
         $this->assertSame(302, $this->controller()->confirmImport($request)->status());
+    }
+
+    public function testConfirmImportAcceptsTimesWithSeconds(): void
+    {
+        $this->storeUsers->method('findByStore')->willReturn([['user_id' => 20]]);
+        $this->users->method('findAll')->willReturn([['id' => 20, 'is_active' => 1, 'deleted_at' => null]]);
+        $this->stores->method('getImportSettings')->willReturn([]);
+        $this->shiftTypes->method('findActive')->willReturn([]);
+        $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
+        $this->shifts->expects($this->once())->method('save')
+            ->with($this->callback(static fn(array $d): bool => $d['start_time'] === '22:00' && $d['ends_at'] === '2026-11-05 06:00:00' && $d['duration_minutes'] === 480))
+            ->willReturnArgument(0);
+        $this->importAliases->method('transaction')->willReturnCallback(static fn(callable $callback): mixed => $callback());
+
+        $_POST = ['store_id' => '1', 'shifts_json' => json_encode([
+            ['date' => '2026-11-04', 'staff_name' => 'A', 'start_time' => '22:00:00', 'end_time' => '06:00:00', 'user_id' => '20', 'skip' => '0'],
+        ], JSON_THROW_ON_ERROR)];
+        $request = new Request();
+        $request->setAttribute('managed_store_ids', null);
+
+        $this->assertSame(302, $this->controller()->confirmImport($request)->status());
+    }
+
+    /** Heure illisible : la ligne est ignorée, et le shift déjà enregistré ce jour-là n'est pas supprimé. */
+    public function testConfirmImportSkipsAnUnreadableTimeAndKeepsTheExistingShift(): void
+    {
+        $this->storeUsers->method('findByStore')->willReturn([['user_id' => 20]]);
+        $this->users->method('findAll')->willReturn([['id' => 20, 'is_active' => 1, 'deleted_at' => null]]);
+        $this->stores->method('getImportSettings')->willReturn([]);
+        $this->shiftTypes->method('findActive')->willReturn([]);
+        $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
+        $this->shifts->method('findByUser')->willReturn([['id' => 42, 'store_id' => 1, 'shift_date' => '2026-11-04']]);
+        $this->shifts->expects($this->never())->method('save');
+        $this->shifts->expects($this->never())->method('delete');
+        $this->importAliases->method('transaction')->willReturnCallback(static fn(callable $callback): mixed => $callback());
+
+        $_POST = ['store_id' => '1', 'shifts_json' => json_encode([
+            ['date' => '2026-11-04', 'staff_name' => 'A', 'start_time' => '9h', 'end_time' => '17:00', 'user_id' => '20', 'skip' => '0'],
+        ], JSON_THROW_ON_ERROR)];
+        $request = new Request();
+        $request->setAttribute('managed_store_ids', null);
+
+        $this->assertSame(302, $this->controller()->confirmImport($request)->status());
+    }
+
+    private function writer(ShiftRepositoryInterface $shifts): \kintai\Core\Services\ShiftWriter
+    {
+        return new \kintai\Core\Services\ShiftWriter(
+            $shifts,
+            $this->createStub(\kintai\Core\Repositories\ShiftTypeRepositoryInterface::class),
+            $this->createStub(\kintai\Core\Repositories\StoreRepositoryInterface::class),
+            $this->createStub(\kintai\Core\Repositories\StoreUserRepositoryInterface::class),
+            $this->createStub(\kintai\Core\Repositories\UserRepositoryInterface::class),
+            new \kintai\Core\Services\AvailabilityGuard($this->createStub(\kintai\Core\Repositories\AvailabilityRepositoryInterface::class)),
+            $this->createStub(\kintai\Core\Services\NotificationService::class),
+        );
     }
 }

@@ -19,6 +19,9 @@ use kintai\Core\Services\RoleAssignmentSyncService;
 use kintai\UI\ViewRenderer;
 use kintai\Core\Services\ExcelShiftImport\ExcelShiftImportService;
 use kintai\Core\Services\ShiftWageCalculator;
+use kintai\Core\Services\ShiftWriter;
+use kintai\Core\Exceptions\ValidationException;
+use kintai\Core\Validation\ApiPayloadRules;
 
 final class AdminShiftImportController
 {
@@ -34,6 +37,7 @@ final class AdminShiftImportController
         private readonly AuditLogger $auditLogger,
         private readonly ImportAliasRepositoryInterface $importAliases,
         private readonly RoleAssignmentSyncService $roleSync,
+        private readonly ShiftWriter $writer,
     ) {}
 
     public function importShifts(Request $request): Response
@@ -218,7 +222,7 @@ final class AdminShiftImportController
         foreach ($shifts as $s) {
             $uid  = (int) ($s['user_id'] ?? 0);
             $date = trim($s['date'] ?? '');
-            if ($uid <= 0 || !isset($assignableIds[$uid]) || $date === '') {
+            if ($uid <= 0 || !isset($assignableIds[$uid]) || self::normalized(['shift_date' => $date]) === null) {
                 if (($s['skip'] ?? '') !== '1') {
                     $skipped++;
                 }
@@ -239,12 +243,14 @@ final class AdminShiftImportController
             $endTime   = trim($s['end_time']   ?? '00:00');
             if ($date === '') continue;
 
-            $start    = strtotime($startTime);
-            $end      = strtotime($endTime);
-            $duration = (int) (($end - $start) / 60);
-            $cross    = 0;
-            if ($duration < 0) { $duration += 24 * 60; $cross = 1; }
-            $endsDate = $cross ? date('Y-m-d', strtotime($date . ' +1 day')) : $date;
+            // Heure illisible : ligne ignorée. Sa date reste couverte, pour ne pas supprimer le shift déjà enregistré ce jour-là.
+            $times = self::normalized(['start_time' => $startTime, 'end_time' => $endTime]);
+            if ($times === null) { $skipped++; continue; }
+            ['start_time' => $startTime, 'end_time' => $endTime] = $times;
+
+            $timing   = ApiPayloadRules::shiftTiming($date, $startTime, $endTime);
+            $duration = $timing['duration_minutes'];
+            $cross    = $timing['cross_midnight'];
 
             $pause      = ($pauseAfter > 0 && $duration >= $pauseAfter) ? $pauseDur : 0;
             $netMinutes = $duration - $pause;
@@ -294,25 +300,24 @@ final class AdminShiftImportController
                 'shift_date'       => $date,
                 'start_time'       => $startTime,
                 'end_time'         => $endTime,
-                'duration_minutes' => $duration,
                 'pause_minutes'    => $pause,
-                'cross_midnight'   => $cross,
-                'starts_at'        => $date . ' ' . $startTime . ':00',
-                'ends_at'          => $endsDate . ' ' . $endTime . ':00',
                 'estimated_salary' => $estimatedSalary > 0 ? $estimatedSalary : null,
                 'notes'            => null,
             ];
 
+            // Import silencieux : une notification par ligne inonderait les employés.
             if (count($tombstoneMatches) === 1) {
-                $record['id'] = (int) $tombstoneMatches[0]['id'];
+                $this->writer->update($tombstoneMatches[0], $record, notify: false);
                 $updated++;
-            } elseif (!empty($toDeleteIds)) {
+                continue;
+            }
+            if (!empty($toDeleteIds)) {
                 $updated++;
             } else {
                 $count++;
             }
 
-            $this->shifts->save($record);
+            $this->writer->create($record, notify: false);
         }
 
         $obsoleteDeleted = 0;
@@ -344,6 +349,19 @@ final class AdminShiftImportController
             'deleted_obsolete' => $obsoleteDeleted,
         ], $storeId);
         return Response::redirect($this->base() . '/admin/shifts?success=imported&count=' . ($count + $updated));
+    }
+
+    /**
+     * @param array<string, mixed> $fields date ou heures d'une ligne importée
+     * @return array<string, mixed>|null null si l'une est illisible
+     */
+    private static function normalized(array $fields): ?array
+    {
+        try {
+            return ShiftWriter::normalize($fields);
+        } catch (ValidationException) {
+            return null;
+        }
     }
 
     /**

@@ -43,7 +43,7 @@ final class ApiShiftSelfServiceTest extends TestCase
         $roles->method('getPermissions')->willReturn(['shifts.view']);
         $roles->method('getGlobalPermissionKeys')->willReturn([]);
 
-        return new ShiftController($shifts, new AuditLogger(), new PermissionService($assignments, $roles));
+        return new ShiftController($shifts, new AuditLogger(), new PermissionService($assignments, $roles), $this->writer($shifts));
     }
 
     /** @return list<int> */
@@ -69,5 +69,18 @@ final class ApiShiftSelfServiceTest extends TestCase
     public function testAManagerStillSeesTheirStore(): void
     {
         $this->assertSame([1, 2], $this->ids(self::MANAGER, ['store_id' => '1']));
+    }
+
+    private function writer(ShiftRepositoryInterface $shifts): \kintai\Core\Services\ShiftWriter
+    {
+        return new \kintai\Core\Services\ShiftWriter(
+            $shifts,
+            $this->createStub(\kintai\Core\Repositories\ShiftTypeRepositoryInterface::class),
+            $this->createStub(\kintai\Core\Repositories\StoreRepositoryInterface::class),
+            $this->createStub(\kintai\Core\Repositories\StoreUserRepositoryInterface::class),
+            $this->createStub(\kintai\Core\Repositories\UserRepositoryInterface::class),
+            new \kintai\Core\Services\AvailabilityGuard($this->createStub(\kintai\Core\Repositories\AvailabilityRepositoryInterface::class)),
+            $this->createStub(\kintai\Core\Services\NotificationService::class),
+        );
     }
 }

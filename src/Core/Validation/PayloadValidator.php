@@ -22,6 +22,7 @@ use kintai\Core\Exceptions\ValidationException;
  *   min      valeur minimale (int, number)
  *   in       valeurs permises (enum)
  *   pattern  expression régulière que doit respecter une chaîne
+ *   label    nom affiché dans les messages (formulaires web), sinon le nom du champ
  *
  * Les champs absents des règles sont ignorés (jamais écrits). Les valeurs renvoyées sont normalisées :
  * chaînes rognées, entiers, décimaux, booléens en 0/1, heures en HH:MM.
@@ -46,18 +47,18 @@ final class PayloadValidator
 
             if (!$present) {
                 if (!$partial && !empty($rule['required'])) {
-                    $errors[$field] = __('val_field_required', ['field' => $field]);
+                    $errors[$field] = __('val_field_required', ['field' => $rule['label'] ?? $field]);
                 }
                 continue;
             }
 
             if ($empty) {
                 if (!empty($rule['required'])) {
-                    $errors[$field] = __('val_field_required', ['field' => $field]);
+                    $errors[$field] = __('val_field_required', ['field' => $rule['label'] ?? $field]);
                 } elseif (!empty($rule['nullable'])) {
                     $clean[$field] = ($rule['type'] ?? '') === 'list' ? [] : null;
                 } else {
-                    $errors[$field] = __('val_field_invalid', ['field' => $field]);
+                    $errors[$field] = __('val_field_invalid', ['field' => $rule['label'] ?? $field]);
                 }
                 continue;
             }
@@ -65,7 +66,7 @@ final class PayloadValidator
             $error = null;
             $normalized = self::normalize($value, $rule, $error);
             if ($error !== null) {
-                $errors[$field] = __($error, ['field' => $field, 'max' => (string) ($rule['max'] ?? ''), 'min' => (string) ($rule['min'] ?? '')]);
+                $errors[$field] = __($error, ['field' => $rule['label'] ?? $field, 'max' => (string) ($rule['max'] ?? ''), 'min' => (string) ($rule['min'] ?? '')]);
                 continue;
             }
             $clean[$field] = $normalized;
@@ -76,6 +77,26 @@ final class PayloadValidator
         }
 
         return $clean;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param list<string>         $fields
+     * @return array<string, mixed> $data inchangé
+     * @throws ValidationException s'il manque un champ
+     */
+    public static function requireFields(array $data, array $fields): array
+    {
+        $errors = [];
+        foreach ($fields as $field) {
+            if (!isset($data[$field])) {
+                $errors[$field] = __('val_field_required', ['field' => $field]);
+            }
+        }
+        if ($errors !== []) {
+            throw new ValidationException($errors, reset($errors));
+        }
+        return $data;
     }
 
     /**

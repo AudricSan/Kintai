@@ -26,6 +26,7 @@ use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\AvailabilityGuard;
 use kintai\Core\Services\NotificationService;
 use kintai\Core\Services\ShiftServiceInterface;
+use kintai\Core\Services\ShiftWriter;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftController;
 use kintai\UI\ViewRenderer;
 use kintai\Tests\Support\FakeAbsenceProvider;
@@ -79,10 +80,17 @@ final class AdminShiftControllerTest extends TestCase
                 $this->storeUsers,
                 $this->createStub(UserShiftTypeRateRepositoryInterface::class),
                 $auditLogger,
-                $this->notifs,
                 $this->shiftService,
                 $permissions,
-                new AvailabilityGuard($this->createStub(AvailabilityRepositoryInterface::class)),
+                new ShiftWriter(
+                    $this->shifts,
+                    $this->shiftTypes,
+                    $this->stores,
+                    $this->createConfiguredStub(StoreUserRepositoryInterface::class, ['findMembership' => ['id' => 1, 'is_active' => 1]]),
+                    $this->users,
+                    new AvailabilityGuard($this->createStub(AvailabilityRepositoryInterface::class)),
+                    $this->notifs,
+                ),
             );
         }
 
