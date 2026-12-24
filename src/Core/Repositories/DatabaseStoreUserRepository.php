@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\StoreUser as EloquentStoreUser;
 
 final class DatabaseStoreUserRepository implements StoreUserRepositoryInterface
@@ -18,12 +19,24 @@ final class DatabaseStoreUserRepository implements StoreUserRepositoryInterface
 
     public function findByStore(int $storeId): array
     {
-        return EloquentStoreUser::where('store_id', $storeId)->get()->toArray();
+        return ReadMemo::remember("store_user.store.$storeId", static fn(): array => EloquentStoreUser::where('store_id', $storeId)->get()->toArray());
     }
 
     public function findByUser(int $userId): array
     {
-        return EloquentStoreUser::where('user_id', $userId)->get()->toArray();
+        return ReadMemo::grouped(
+            'store_user.user',
+            $userId,
+            static fn(): array => EloquentStoreUser::where('user_id', $userId)->get()->toArray(),
+            static function (): array {
+                $byUser = [];
+                foreach (EloquentStoreUser::orderBy('id')->get()->toArray() as $row) {
+                    $byUser[(int) $row['user_id']][] = $row;
+                }
+                return $byUser;
+            },
+            []
+        );
     }
 
     public function findMembership(int $storeId, int $userId): ?array

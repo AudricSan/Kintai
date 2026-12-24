@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\Store as EloquentStore;
 use kintai\Domain\Eloquent\StoreFeature;
 use kintai\Domain\Eloquent\StoreImportSetting;
@@ -15,8 +16,13 @@ final class DatabaseStoreRepository implements StoreRepositoryInterface
 
     public function findById(int $id): ?array
     {
-        $store = EloquentStore::find($id);
-        return $store ? $store->toArray() : null;
+        return ReadMemo::grouped(
+            'stores.id',
+            $id,
+            static fn(): ?array => EloquentStore::find($id)?->toArray(),
+            static fn(): array => array_column(EloquentStore::all()->toArray(), null, 'id'),
+            null
+        );
     }
 
     public function findByCode(string $code): ?array
@@ -27,7 +33,7 @@ final class DatabaseStoreRepository implements StoreRepositoryInterface
 
     public function findAll(): array
     {
-        return EloquentStore::whereNull('deleted_at')->get()->toArray();
+        return ReadMemo::remember('stores.all', static fn(): array => EloquentStore::whereNull('deleted_at')->get()->toArray());
     }
 
     public function findAllWithDeleted(): array

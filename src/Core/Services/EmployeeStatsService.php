@@ -27,7 +27,36 @@ final class EmployeeStatsService
         private readonly StoreRepositoryInterface $stores,
     ) {}
 
+    /**
+     * Statistiques du mois courant de plusieurs employés, avec une seule lecture des shifts.
+     *
+     * @param list<int> $userIds
+     * @return array<int, array<string, mixed>> user_id => même contenu que calculate()
+     */
+    public function calculateMany(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        $byUser = [];
+        foreach ($this->shifts->findBetween(null, date('Y-m-01'), date('Y-m-t')) as $s) {
+            $byUser[(int) ($s['user_id'] ?? 0)][] = $s;
+        }
+
+        $stats = [];
+        foreach ($userIds as $uid) {
+            $stats[$uid] = $this->statsFrom($byUser[$uid] ?? [], $uid, date('Y-m'));
+        }
+        return $stats;
+    }
+
     public function calculate(int $userId, string $month = ''): array
+    {
+        return $this->statsFrom($this->shifts->findByUser($userId), $userId, $month);
+    }
+
+    /** @param list<array<string, mixed>> $shifts shifts de l'employé, au moins ceux du mois */
+    private function statsFrom(array $shifts, int $userId, string $month): array
     {
         if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
             $month = date('Y-m');
@@ -70,7 +99,7 @@ final class EmployeeStatsService
         $shiftDetails = [];
         $wageCalc     = new ShiftWageCalculator();
 
-        foreach ($this->shifts->findByUser($userId) as $s) {
+        foreach ($shifts as $s) {
             if (!empty($s['deleted_at'])) {
                 continue;
             }

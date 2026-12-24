@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\UserShiftTypeRate as EloquentUserShiftTypeRate;
 
 final class DatabaseUserShiftTypeRateRepository implements UserShiftTypeRateRepositoryInterface
@@ -17,7 +18,19 @@ final class DatabaseUserShiftTypeRateRepository implements UserShiftTypeRateRepo
 
     public function findByUser(int $userId): array
     {
-        return EloquentUserShiftTypeRate::where('user_id', $userId)->get()->toArray();
+        return ReadMemo::grouped(
+            'user_shift_type_rates.user',
+            $userId,
+            static fn(): array => EloquentUserShiftTypeRate::where('user_id', $userId)->get()->toArray(),
+            static function (): array {
+                $byUser = [];
+                foreach (EloquentUserShiftTypeRate::orderBy('id')->get()->toArray() as $row) {
+                    $byUser[(int) $row['user_id']][] = $row;
+                }
+                return $byUser;
+            },
+            []
+        );
     }
 
     public function findByShiftType(int $shiftTypeId): array

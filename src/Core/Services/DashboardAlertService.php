@@ -49,22 +49,20 @@ final class DashboardAlertService
     private function unfilledUpcomingShifts(array $storeIds, array $storesMap): array
     {
         $result = [];
-        for ($d = 0; $d <= self::UPCOMING_WINDOW_DAYS; $d++) {
-            $date = date('Y-m-d', strtotime("+{$d} days"));
-            foreach ($this->shifts->findAllByDate($date) as $s) {
-                $sid = (int) ($s['store_id'] ?? 0);
-                if (!in_array($sid, $storeIds, true) || $s['user_id'] !== null || !empty($s['deleted_at'])) {
-                    continue;
-                }
-                $result[] = [
-                    'id'         => (int) $s['id'],
-                    'store_id'   => $sid,
-                    'store_name' => $storesMap[$sid] ?? ('#' . $sid),
-                    'shift_date' => (string) $s['shift_date'],
-                    'start_time' => (string) $s['start_time'],
-                    'end_time'   => (string) $s['end_time'],
-                ];
+        $until = date('Y-m-d', strtotime('+' . self::UPCOMING_WINDOW_DAYS . ' days'));
+        foreach ($this->shifts->findBetween($storeIds, date('Y-m-d'), $until) as $s) {
+            $sid = (int) ($s['store_id'] ?? 0);
+            if (!in_array($sid, $storeIds, true) || $s['user_id'] !== null || !empty($s['deleted_at'])) {
+                continue;
             }
+            $result[] = [
+                'id'         => (int) $s['id'],
+                'store_id'   => $sid,
+                'store_name' => $storesMap[$sid] ?? ('#' . $sid),
+                'shift_date' => (string) $s['shift_date'],
+                'start_time' => (string) $s['start_time'],
+                'end_time'   => (string) $s['end_time'],
+            ];
         }
         return $result;
     }
@@ -73,12 +71,10 @@ final class DashboardAlertService
     {
         $weekStart = date('Y-m-d', strtotime('monday this week'));
         $scheduledUserIds = [];
-        for ($d = 0; $d < 7; $d++) {
-            $date = date('Y-m-d', strtotime("{$weekStart} +{$d} days"));
-            foreach ($this->shifts->findAllByDate($date) as $s) {
-                if ($s['user_id'] !== null) {
-                    $scheduledUserIds[(int) $s['user_id']] = true;
-                }
+        $weekEnd = date('Y-m-d', strtotime("{$weekStart} +6 days"));
+        foreach ($this->shifts->findBetween(null, $weekStart, $weekEnd) as $s) {
+            if ($s['user_id'] !== null) {
+                $scheduledUserIds[(int) $s['user_id']] = true;
             }
         }
 
