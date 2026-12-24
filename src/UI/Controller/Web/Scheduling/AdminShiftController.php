@@ -321,15 +321,20 @@ final class AdminShiftController
             strtolower($b['display_name'] ?? $b['email'] ?? '')
         ));
 
-        // Filtre utilisateurs (GET u[])
-        $filterUids = array_map('intval', (array) ($request->query('u') ?? []));
-        $activeUids = $filterUids ?: array_keys($membersMap);
+        // Filtre utilisateurs (GET u[]), limité aux membres accessibles. Un filtre qui n'en retient aucun affiche
+        // un calendrier vide, pas celui de tout le monde.
+        $requestedUids = array_map('intval', (array) ($request->query('u') ?? []));
+        $filterUids    = array_values(array_intersect($requestedUids, array_keys($membersMap)));
+        $activeUids    = $requestedUids !== [] ? $filterUids : array_keys($membersMap);
 
         // Store filter (optionnel)
         $filterStoreId = (int) ($request->query('store_id') ?? 0);
         $storesMap     = [];
         foreach ($this->availableStores($managedIds) as $s) {
             $storesMap[(int) $s['id']] = $s['name'] ?? '';
+        }
+        if (!isset($storesMap[$filterStoreId])) {
+            $filterStoreId = 0;
         }
 
         // Jour de début de semaine (paramètre du store sélectionné ou premier accessible)
@@ -340,6 +345,16 @@ final class AdminShiftController
 
         // Charger les shifts du mois pour les utilisateurs actifs via le service
         $shiftsByDate = $this->shiftService->getCalendarData($activeUids, $monthStart, $monthEnd, $filterStoreId);
+        if ($managedIds !== null) {
+            // Un membre partagé peut aussi travailler dans un store que l'utilisateur ne gère pas.
+            $shiftsByDate = array_filter(array_map(
+                static fn(array $shifts): array => array_values(array_filter(
+                    $shifts,
+                    static fn(array $s): bool => in_array((int) ($s['store_id'] ?? 0), $managedIds, true)
+                )),
+                $shiftsByDate
+            ));
+        }
 
         // Congés approuvés du mois pour les utilisateurs actifs
         $timeoffByDate = $this->shiftService->getTimeoffForCalendar($activeUids, $monthStart, $monthEnd);
