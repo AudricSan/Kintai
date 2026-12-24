@@ -390,6 +390,27 @@ PHP);
         $this->assertDirectoryDoesNotExist($this->bundlesDir . '/fake-bundle/1.0.0');
     }
 
+    /** Réinstaller la même version avec une migration cassée effaçait le bundle qui tournait. */
+    public function testAFailedMigrationKeepsTheVersionAlreadyInPlace(): void
+    {
+        $zipPath = $this->buildFixtureZip([], true, "return new class(\$this->capsule) extends \\kintai\\Core\\Database\\Migration {\n"
+            . "    public function up(): void { throw new \\RuntimeException('boom'); }\n    public function down(): void {}\n};");
+        [$migrationRunner, ] = $this->makeMigrationRunner();
+        $service = $this->makeService(
+            fn() => 'https://example.test/fake.zip',
+            function (string $url, string $dest) use ($zipPath) { return copy($zipPath, $dest); },
+            $migrationRunner,
+        );
+        mkdir($this->bundlesDir . '/fake-bundle/1.0.0', 0755, true);
+        file_put_contents($this->bundlesDir . '/fake-bundle/1.0.0/marker.txt', 'en place');
+
+        $result = $service->install('fake-bundle', 'https://github.com/AudricSan/kintai-bundle-fake', '1.0.0');
+
+        $this->assertFalse($result->success);
+        $this->assertStringContainsString('boom', (string) $result->error);
+        $this->assertFileExists($this->bundlesDir . '/fake-bundle/1.0.0/marker.txt');
+    }
+
     public function testUninstallForgetsTheBundlesMigrationTracking(): void
     {
         mkdir($this->bundlesDir . '/fake-bundle/1.0.0', 0777, true);
