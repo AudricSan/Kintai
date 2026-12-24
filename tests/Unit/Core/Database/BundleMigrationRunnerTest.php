@@ -254,4 +254,26 @@ PHP);
 
         $runner->runPendingFor('notebook', $this->migrationsPath);
     }
+
+    public function testRollbackAllDropsTheTablesAndLetsAnEditedMigrationRunAgain(): void
+    {
+        $capsule = $this->freshCapsule();
+        $runner  = $this->makeRunner($capsule);
+        $body    = static fn(string $column): string => <<<PHP
+return new class(\$this->capsule) extends \kintai\Core\Database\Migration {
+    public function up(): void
+    {
+        \$this->schema()->create('sample', function (\$table) { \$table->increments('id'); \$table->text('$column'); });
+    }
+    public function down(): void { \$this->schema()->dropIfExists('sample'); }
+};
+PHP;
+        $this->writeMigration('2026_12_24_000001_create_sample', $body('before'));
+        $runner->runPendingFor('sample', $this->migrationsPath);
+        $this->writeMigration('2026_12_24_000001_create_sample', $body('after'));
+
+        $runner->rollbackAll('sample', $this->migrationsPath);
+        $this->assertSame(['2026_12_24_000001_create_sample'], $runner->runPendingFor('sample', $this->migrationsPath));
+        $this->assertTrue($capsule->getConnection()->getSchemaBuilder()->hasColumn('sample', 'after'));
+    }
 }

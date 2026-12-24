@@ -1,0 +1,18 @@
+{
+    "bundle_coffee_fund": "コーヒー基金",
+    "bundle_coffee_fund_desc": "誰がコーヒー基金に入金したか、店舗ごとの残高を管理します。",
+    "coffee_fund": "コーヒー基金",
+    "coffee_fund_add": "入金する",
+    "coffee_fund_added": "入金を登録しました。",
+    "coffee_fund_amount": "金額",
+    "coffee_fund_delete": "削除",
+    "coffee_fund_delete_confirm": "この入金を削除しますか？",
+    "coffee_fund_deleted": "入金を削除しました。",
+    "coffee_fund_empty": "まだ入金はありません。",
+    "coffee_fund_invalid": "店舗を選び、0より大きい金額を入力してください。",
+    "coffee_fund_not_found": "この入金はすでに存在しません。",
+    "coffee_fund_note": "メモ",
+    "coffee_fund_store": "店舗",
+    "coffee_fund_title": "コーヒー基金",
+    "perm_category_coffee_fund": "コーヒー基金"
+}

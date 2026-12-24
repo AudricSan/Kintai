@@ -110,4 +110,22 @@ api_token=$(printf '%s' "$api_resp" | head -n1 | grep -oE '"token":"[a-f0-9]+"' 
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $api_token" "$BASE/api/v1/auth/me")
 [ "$code" = "200" ] || fail "GET /api/v1/auth/me avec le jeton a répondu $code"
 
+# ─── Bundle en développement (scripts/dev-bundle.php) ────────────────────
+# Le module d'exemple s'installe, reste fermé sans connexion, et répond à l'Owner sur le web et par l'API.
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/coffee-fund")
+[ "$code" = "404" ] || fail "GET /coffee-fund avant installation a répondu $code (attendu 404)"
+php scripts/dev-bundle.php examples/kintai-bundle-coffee-fund > "$WORK/out.txt" 2>&1 || fail "dev-bundle.php a échoué"
+grep -q "installed and enabled" "$WORK/out.txt" || fail "le module d'exemple n'est pas activé"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/coffee-fund")
+[ "$code" = "302" ] || fail "GET /coffee-fund sans connexion a répondu $code (attendu 302)"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/v1/coffee-fund/contributions")
+[ "$code" = "401" ] || fail "API du module sans jeton : $code (attendu 401)"
+code=$(curl -s -o "$WORK/bundle.html" -w '%{http_code}' -c "$JAR" -b "$JAR" "$BASE/coffee-fund")
+[ "$code" = "200" ] || fail "GET /coffee-fund en Owner a répondu $code"
+bundle_token=$(grep -oE 'name="_csrf"[^>]*value="[^"]+"|name="(_token|csrf_token)"[^>]*value="[^"]+"' "$WORK/bundle.html" | head -n1 \
+  | sed -E 's/.*name="([^"]+)".*value="([^"]+)".*/\1=\2/') || true
+curl -s -o /dev/null -c "$JAR" -b "$JAR" -X POST "$BASE/coffee-fund" --data "$bundle_token" --data "store_id=1&amount=12.50&note=smoke"
+curl -s -H "Authorization: Bearer $api_token" "$BASE/api/v1/coffee-fund/contributions" | grep -q '"note":"smoke"' \
+  || fail "la contribution ajoutée n'est pas renvoyée par l'API du module"
+
 echo "OK : installation en ligne de commande ($tables tables), refus attendus, compte Owner, URL publique et connexion fonctionnels."

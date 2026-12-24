@@ -3,21 +3,21 @@
 declare(strict_types=1);
 
 /**
- * Génère le squelette d'un bundle conforme au contrat (classe, routes, vue, traductions fr/en/ja préfixées, tests de
- * conformité, CI, README) à partir de scripts/bundle-template/.
+ * Génère le squelette d'un bundle conforme au contrat (classe, route, vue, traductions en/fr/ja, tests de conformité,
+ * CI, README) à partir de scripts/bundle-template/.
  *
- *   php scripts/new-bundle.php daily-report-extra --name="Rapport étendu" [--dir=../KintaiBundleDev] [--author=AudricSan]
+ *   php scripts/new-bundle.php my-feature --name="My feature" [--dir=..] [--author=github-login]
  *
- * Crée {dir}/kintai-bundle-{slug}/ (dir par défaut : le dossier parent de Kintai/KintaiBundleDev si présent, sinon le
- * dossier courant). Refuse d'écraser un dossier existant. Le dépôt GitHub « kintai-bundle-template » n'est que ce même
- * dossier généré une fois pour un exemple, pour que les deux ne divergent jamais.
+ * Crée {dir}/kintai-bundle-{slug}/ (par défaut à côté de Kintai, ou dans KintaiBundleDev/ si ce dossier existe). Refuse
+ * d'écraser un dossier existant. Le chemin de Kintai est noté dans .kintai-path (ignoré par Git) : les tests du bundle le
+ * retrouvent où qu'il soit.
  */
 
 use kintai\Contract\Contract;
 
 require_once dirname(__DIR__) . '/src/Contract/Contract.php';
 
-$options = ['name' => null, 'dir' => null, 'author' => 'AudricSan'];
+$options = ['name' => null, 'dir' => null, 'author' => 'your-github-login'];
 $slug    = null;
 foreach (array_slice($argv, 1) as $arg) {
     if (preg_match('/^--(name|dir|author)=(.*)$/', $arg, $m)) {
@@ -25,14 +25,14 @@ foreach (array_slice($argv, 1) as $arg) {
     } elseif ($slug === null && !str_starts_with($arg, '--')) {
         $slug = $arg;
     } else {
-        fwrite(STDERR, "Argument inconnu : $arg\n");
+        fwrite(STDERR, "Unknown argument: $arg\n");
         exit(2);
     }
 }
 
 if ($slug === null || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) !== 1) {
-    fwrite(STDERR, "Usage : php scripts/new-bundle.php <slug> [--name=\"Nom\"] [--dir=chemin] [--author=Nom]\n"
-        . "Le slug est en minuscules, chiffres et tirets (ex. daily-report).\n");
+    fwrite(STDERR, "Usage: php scripts/new-bundle.php <slug> [--name=\"Name\"] [--dir=path] [--author=github-login]\n"
+        . "The slug uses lowercase letters, digits and hyphens (e.g. daily-report).\n");
     exit(2);
 }
 
@@ -52,10 +52,11 @@ $vars = [
     '{{contract}}'    => $major . '.' . $minor,
 ];
 
-$target = rtrim((string) ($options['dir'] ?? (is_dir(dirname(__DIR__, 2) . '/KintaiBundleDev') ? dirname(__DIR__, 2) . '/KintaiBundleDev' : getcwd())), '/\\')
-    . '/kintai-bundle-' . $slug;
+$kintai = dirname(__DIR__);
+$parent = $options['dir'] ?? (is_dir(dirname($kintai) . '/KintaiBundleDev') ? dirname($kintai) . '/KintaiBundleDev' : dirname($kintai));
+$target = rtrim((string) $parent, '/\\') . '/kintai-bundle-' . $slug;
 if (file_exists($target)) {
-    fwrite(STDERR, "Le dossier $target existe déjà : rien n'a été écrit.\n");
+    fwrite(STDERR, "The folder $target already exists: nothing was written.\n");
     exit(1);
 }
 
@@ -85,11 +86,15 @@ foreach ($it as $file) {
     file_put_contents($dest, strtr((string) file_get_contents($file->getPathname()), $vars));
     $written[] = substr($dest, strlen($target) + 1);
 }
+file_put_contents($target . '/.kintai-path', $kintai . "\n");
+copy($kintai . '/LICENSE', $target . '/LICENSE');
+$written[] = 'LICENSE';
 sort($written);
 
-echo "Bundle « $slug » créé dans $target (" . count($written) . " fichiers) :\n";
+echo "Bundle \"$slug\" created in $target (" . count($written) . " files):\n";
 foreach ($written as $f) {
     echo "  $f\n";
 }
-echo "\nSuite : cd $target && composer install && vendor/bin/phpunit\n"
-    . "Puis : checklist de création dans le wiki (Développeurs › Créer un bundle).\n";
+echo "\nRun its tests:\n  cd \"$target\" && php \"$kintai/vendor/bin/phpunit\"\n"
+    . "Try it in this Kintai:\n  php \"$kintai/scripts/dev-bundle.php\" \"$target\" --watch\n"
+    . "Guide: https://github.com/AudricSan/Kintai/wiki/Creating-a-Bundle\n";

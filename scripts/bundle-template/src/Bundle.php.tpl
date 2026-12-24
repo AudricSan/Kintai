@@ -36,7 +36,7 @@ final class {{Studly}}Bundle extends Bundle
         $this->loadAssetsFrom('public');
     }
 
-    /** Entrée de menu : le libellé est une clé de traduction du bundle. */
+    /** Menu entry. The label is one of the bundle's translation keys. */
     public function navigation(): array
     {
         return [
@@ -44,7 +44,7 @@ final class {{Studly}}Bundle extends Bundle
         ];
     }
 
-    /** Catégorie de permissions du bundle : « {{prefix}}.view » protège la route. */
+    /** Declares the "{{prefix}}.view" permission, required by the route and listed on the Roles page. */
     public function permissions(): array
     {
         return ['{{prefix}}' => ['view']];

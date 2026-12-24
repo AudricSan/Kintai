@@ -1,22 +1,31 @@
-# Kintai — {{Label}}
+# {{Label}}
 
-Bundle pour [Kintai](https://github.com/{{author}}/Kintai) (`{{slug}}`).
+A bundle for [Kintai](https://github.com/AudricSan/Kintai) (`{{slug}}`).
 
-## Développement
+## Development
+
+You need a [Kintai](https://github.com/AudricSan/Kintai) clone with `composer install` done and an installed instance. This
+bundle has no dependencies of its own. From this folder, replacing `../Kintai` with the path of your clone:
 
 ```bash
-composer install
-vendor/bin/phpunit
+php ../Kintai/vendor/bin/phpunit                     # run the tests
+php ../Kintai/scripts/dev-bundle.php . --watch       # install it in your Kintai and follow your changes
 ```
 
-Le dépôt doit être cloné à côté de Kintai : `KintaiBundleDev/kintai-bundle-{{slug}}` et `Kintai` (voir `composer.json`).
-Le test `tests/ContractTest.php` impose le contrat de bundle : schéma de `bundle.json`, classes et fonctions du Core
-autorisées, traductions (préfixe `{{prefix}}_`, parité fr/en/ja).
+If the tests can't find Kintai, set the `KINTAI_PATH` environment variable to its folder.
 
-## Règles du contrat (rappel)
+## Rules
 
-- Classes : seulement `kintai\Contract\…`. Fonctions globales : seulement celles de `src/Contract/functions.php` du Core.
-- Traductions : clés préfixées `{{prefix}}_` (plus `bundle_{{prefix}}`, `notif_*`, `audit_*`, `cron_job_*`) ; surcharge d'une clé
-  du Core uniquement via `lang/overrides/{locale}.json`.
-- Interface : aucun style inline ni gestionnaire `on…=` (CSP à nonce) ; composants `k-*` du design system.
-- Documentation complète : wiki de Kintai, section Développeurs.
+- PHP classes: only `kintai\Contract\…` and this bundle's own.
+- Routes: `AuthMiddleware` and `PermissionMiddleware` on every group, and a `permission:` on every route.
+- Translations: keys start with `{{prefix}}_`, in English, French and Japanese.
+- Views: no `onclick=`, no `style="…"`, no `<script>` without a nonce. The browser blocks them silently.
+
+`tests/ContractTest.php` checks the first three, the CI checks the views. Full guide:
+[Creating a Bundle](https://github.com/AudricSan/Kintai/wiki/Creating-a-Bundle).
+
+## Releasing
+
+1. Change the version in `bundle.json` and in `src/{{Studly}}Bundle.php`.
+2. Rename `## [Unreleased]` to `## [X.Y.Z]` in `CHANGELOG.md`.
+3. Merge into `main`: the `Release` workflow creates the `vX.Y.Z` tag and its GitHub Release.
