@@ -16,7 +16,7 @@ use kintai\Core\Services\UpdateService;
 /**
  * Télécharge, vérifie et installe un bundle depuis une release GitHub taguée
  * (jamais de `git clone`/`pull` — hébergements mutualisés sans binaire git
- * garanti, voir docs/architecture.md). Frère de GithubUpdateService : même
+ * garanti, voir la page « Architecture » du wiki). Frère de GithubUpdateService : même
  * conventions (tag `v{version}`, zipball d'une release, vérification "un
  * seul dossier racine" après extraction), mêmes points d'injection par
  * closure pour les tests, mais installe un bundle tiers dans

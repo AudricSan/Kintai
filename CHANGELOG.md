@@ -26,6 +26,7 @@ All notable changes to Kintai are documented here.
 - Shifts: assigning a shift to someone who is not a member of the store now asks for confirmation (form and timeline). Existing shifts in that situation can still be edited.
 - API: creating or updating a shift now follows the same rules as the planning. An approved leave is refused (`409`); an employee outside the store (`not_store_member`) or unavailable that day (`availability_conflict`) also answers `409`, and `force_availability: true` confirms.
 - Shifts: the form, the timeline, the import and the API now save through a single service, `ShiftWriter`. Moving a shift also updates its displayed type, and the API fills it in when none is given.
+- Documentation: the French and Japanese READMEs match the English one again, and links to pages that moved to the wiki are repaired.
 
 ### Fixed
 - Shifts: the web forms, drag and drop and the Excel import now refuse impossible dates and times instead of saving them. An import row with an unreadable time is skipped.

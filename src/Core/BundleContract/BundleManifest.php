@@ -9,7 +9,7 @@ use kintai\Contract\VersionConstraint;
 
 /**
  * Contenu parsé et validé du bundle.json d'un bundle installé dynamiquement
- * (voir docs/creating-a-bundle.md pour le format complet). Fait partie du
+ * (voir la page « Creating a Bundle » du wiki). Fait partie du
  * contrat stable au même titre que Bundle : un auteur de bundle s'engage sur
  * ces champs, ils ne changent pas sans annonce au CHANGELOG.
  */

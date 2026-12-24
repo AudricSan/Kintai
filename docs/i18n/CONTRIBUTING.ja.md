@@ -21,7 +21,7 @@ Kintaiは **GNU Affero General Public License v3.0**（AGPL-3.0）の下で公�
 
 ### 機能提案
 
-**Feature Request** テンプレートを使ってissueを作成してください。ユースケースと、それがプロジェクトの方向性に合致する理由を説明してください — プロダクトの方向性については [プロダクトビジョン (wiki)](https://github.com/AudricSan/Kintai/wiki/ja/%E3%83%97%E3%83%AD%E3%83%80%E3%82%AF%E3%83%88%E3%83%93%E3%82%B8%E3%83%A7%E3%83%B3) を参照してください。
+**Feature Request** テンプレートを使ってissueを作成してください。ユースケースと、それがプロジェクトの方向性に合致する理由を説明してください — プロダクトの方向性については [プロダクトビジョン (wiki)](https://github.com/AudricSan/Kintai/wiki/%E3%83%97%E3%83%AD%E3%83%80%E3%82%AF%E3%83%88%E3%83%93%E3%82%B8%E3%83%A7%E3%83%B3) を参照してください。
 
 ### プルリクエストの提出
 
@@ -29,7 +29,7 @@ Kintaiは **GNU Affero General Public License v3.0**（AGPL-3.0）の下で公�
 2. ブランチを作成する：`git checkout -b feat/my-feature` または `fix/my-bug`
 3. 下記の規約に従って変更を行う
 4. テストを実行する：`./vendor/bin/phpunit`
-5. `develop` ブランチ（日常作業のデフォルトの統合ブランチ — ここへのマージではリリースは公開**されません**）に対してプルリクエストを開く。`main`・`alpha`・`beta` は保護されたリリースチャンネル用ブランチで、いずれかへのマージはGitHub Releaseの自動タグ付け・公開をトリガーするため、`develop` を順に昇格させるときにのみ意図的に更新されます（[releasing.ja.md](releasing.ja.md) を参照）
+5. `develop` ブランチ（日常作業のデフォルトの統合ブランチ — ここへのマージではリリースは公開**されません**）に対してプルリクエストを開く。`main`・`alpha`・`beta` は保護されたリリースチャンネル用ブランチで、いずれかへのマージはGitHub Releaseの自動タグ付け・公開をトリガーするため、`develop` を順に昇格させるときにのみ意図的に更新されます（[リリースの作成手順 (wiki)](https://github.com/AudricSan/Kintai/wiki/%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9%E3%81%AE%E4%BD%9C%E6%88%90%E6%89%8B%E9%A0%86) を参照）
 
 ## コーディング規約
 
@@ -65,6 +65,6 @@ README、CHANGELOG、CONTRIBUTING、SECURITY は、英語・フランス語（`.
 
 ## まず見るべき場所
 
-- [アーキテクチャ (wiki)](https://github.com/AudricSan/Kintai/wiki/ja/%E3%82%A2%E3%83%BC%E3%82%AD%E3%83%86%E3%82%AF%E3%83%81%E3%83%A3) — フレームワークの構成
-- [データベース戦略 (wiki)](https://github.com/AudricSan/Kintai/wiki/ja/%E3%83%87%E3%83%BC%E3%82%BF%E3%83%99%E3%83%BC%E3%82%B9%E6%88%A6%E7%95%A5) — モデル、リポジトリ、マイグレーション
+- [アーキテクチャ (wiki)](https://github.com/AudricSan/Kintai/wiki/%E3%82%A2%E3%83%BC%E3%82%AD%E3%83%86%E3%82%AF%E3%83%81%E3%83%A3) — フレームワークの構成
+- [データベース戦略 (wiki)](https://github.com/AudricSan/Kintai/wiki/%E3%83%87%E3%83%BC%E3%82%BF%E3%83%99%E3%83%BC%E3%82%B9%E6%88%A6%E7%95%A5) — モデル、リポジトリ、マイグレーション
 - [CHANGELOG.ja.md](CHANGELOG.ja.md) — 最近の変更内容

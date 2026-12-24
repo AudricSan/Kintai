@@ -578,7 +578,7 @@ final class EmployeeController
         return Response::redirect($this->base() . '/profile?tab=availability&store_id=' . $storeId . '&success=saved');
     }
 
-    // Bourse aux shifts : bundle distribué hors monorepo (kintai-bundle-shift-claim), voir docs/architecture.md
+    // Bourse aux shifts : bundle distribué hors monorepo (kintai-bundle-shift-claim), voir la page « Architecture » du wiki
 
     // -------------------------------------------------------------------------
     // Paramètres du menu de navigation (employé)

@@ -10,8 +10,8 @@ use kintai\Core\Repositories\UserRepositoryInterface;
 
 /**
  * Applique les limites du plan gratuit (freemium), ou celles propres au
- * palier de la licence payante active (voir docs/architecture.md "Licensing &
- * Freemium"). `LicenseClientService::isPaidPlanActive()` (lecture locale sans
+ * palier de la licence payante active (voir la page « Architecture » du wiki, « Plan
+ * limits »). `LicenseClientService::isPaidPlanActive()` (lecture locale sans
  * réseau) determine si un plan payant s'applique ; les chiffres eux-mêmes
  * viennent de `LicenseClientService::entitlements()` (payload du
  * license_token, vérifié cryptographiquement — jamais un champ non signé) :

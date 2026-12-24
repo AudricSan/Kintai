@@ -4,7 +4,7 @@
     consommée par la mise à jour automatique (GithubUpdateService).
 
 .DESCRIPTION
-    Voir docs/releasing.md pour le détail de la procédure et des pré-requis.
+    Voir la page « Releasing a Version » du wiki pour le détail de la procédure et des pré-requis.
 
     Étapes : vérifications (gh authentifié, branche à jour et propre, tag
     inexistant) -> bascule la section "Unreleased" du CHANGELOG vers la

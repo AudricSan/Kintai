@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace kintai\Core\Services;
 
 /**
- * Connaissance du schéma de version interne "X.Y.Z" (voir docs/releasing.md) :
+ * Connaissance du schéma de version interne "X.Y.Z" (voir la page « Releasing a Version » du wiki) :
  * X.Y (la "ligne" de release) est bumpé à la main dans config/app.php, tandis
  * que Z (l'itération alpha/beta au sein de la ligne, ou 0 pour le stable) est
  * calculé par .github/workflows/release.yml et ajouté au tag Git — le dépôt

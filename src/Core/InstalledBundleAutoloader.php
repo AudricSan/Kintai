@@ -10,7 +10,7 @@ use kintai\Core\BundleContract\BundleManifest;
  * Autoload dédié aux bundles installés dynamiquement (storage/bundles/),
  * hors du PSR-4 standard de composer.json puisqu'ils vivent hors de src/.
  * Enregistré une seule fois, tôt dans le bootstrap (public/index.php, juste
- * après vendor/autoload.php) — voir docs/architecture.md "Modular Bundles".
+ * après vendor/autoload.php) — voir la page « Architecture » du wiki, « Bundles ».
  *
  * Le namespace racine kintai\Bundles\Installed\{Nom}\ (déclaré par chaque
  * bundle.json, pas par convention de nom de dossier) le distingue du
