@@ -38,6 +38,26 @@ final class ShiftMetricsTest extends TestCase
         ]));
     }
 
+    public function testClockChangeDoesNotBreakARun(): void
+    {
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Paris');
+        try {
+            $this->assertSame([4], ShiftMetrics::consecutiveRuns(['2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27']));
+            $this->assertSame([3, 1], ShiftMetrics::consecutiveRuns(['2026-03-28', '2026-03-29', '2026-03-30', '2026-04-01']));
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+    }
+
+    public function testNewYearStaysInItsWeek(): void
+    {
+        $this->assertSame('2026-53', ShiftMetrics::isoWeek('2026-12-31'));
+        $this->assertSame('2026-53', ShiftMetrics::isoWeek('2027-01-01'));
+        $this->assertSame('2027-01', ShiftMetrics::isoWeek('2027-01-04'));
+        $this->assertSame('2026-01', ShiftMetrics::isoWeek('2025-12-29'));
+    }
+
     public function testWorkedDaysAreSortedWithoutDuplicates(): void
     {
         $shifts = [['shift_date' => '2026-12-05'], ['shift_date' => '2026-12-04'], ['shift_date' => '2026-12-05']];
