@@ -19,6 +19,7 @@ All notable changes to Kintai are documented here.
 - Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
 
 ### Fixed
+- Scheduling — the manager calendar (`/admin/shifts/calendar`) now applies the same store scope as the list and the timeline to its employee and store filters: an employee or a store outside the managed ones is ignored, and an employee shared between stores only shows the shifts of the managed ones.
 - Dependencies: `composer.lock` updated (`web-token/jwt-library` 4.3.1, `spomky-labs/pki-framework`) to clear the security advisories reported by `composer audit`, which made the `lint` job fail.
 - Official bundles: `hiring-report` and `resignation-report` are removed from the official list, the default features and the setup questions — their repositories no longer exist, which made the `crawl-bundles-smoke` and `crawl-forms-smoke` jobs fail on the clone.
 - Dashboard: the **"Shifts of the day" widget** no longer empties itself on automatic refresh when several stores are shown; the store tab the user picked is kept.

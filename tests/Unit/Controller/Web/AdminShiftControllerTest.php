@@ -130,6 +130,105 @@ final class AdminShiftControllerTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
+    // shiftsCalendar
+    // -------------------------------------------------------------------------
+
+    public function testCalendarKeepsOnlyAccessibleMembersFromTheFilter(): void
+    {
+        $service = $this->calendarService([5], 0, []);
+
+        $this->assertSame([5], $this->renderCalendar($service, ['u' => ['5', '9']], [1])['filter_uids']);
+    }
+
+    public function testCalendarIsEmptyWhenTheFilterKeepsNobody(): void
+    {
+        $this->renderCalendar($this->calendarService([], 0, []), ['u' => ['9']], [1]);
+    }
+
+    public function testCalendarWithoutFilterShowsEveryAccessibleMember(): void
+    {
+        $this->renderCalendar($this->calendarService([5], 0, []), [], [1]);
+    }
+
+    public function testCalendarIgnoresAStoreOutsideTheManagedOnes(): void
+    {
+        $this->renderCalendar($this->calendarService([5], 0, []), ['store_id' => '2'], [1]);
+    }
+
+    /** Un membre partagé entre deux stores : seuls ses shifts du store géré restent, et un jour vidé disparaît. */
+    public function testCalendarHidesShiftsOfStoresThatAreNotManaged(): void
+    {
+        $service = $this->calendarService([5], 0, [
+            '2026-12-01' => [['id' => 10, 'store_id' => 1], ['id' => 11, 'store_id' => 2]],
+            '2026-12-02' => [['id' => 12, 'store_id' => 2]],
+        ]);
+
+        $this->assertSame(['2026-12-01' => [10]], $this->renderCalendar($service, [], [1])['shift_ids']);
+    }
+
+    public function testCalendarKeepsEveryStoreWithoutRestriction(): void
+    {
+        $service = $this->calendarService([5, 9], 0, [
+            '2026-12-01' => [['id' => 10, 'store_id' => 1], ['id' => 11, 'store_id' => 2]],
+        ]);
+
+        $this->assertSame(['2026-12-01' => [10, 11]], $this->renderCalendar($service, [], null)['shift_ids']);
+    }
+
+    /**
+     * Service qui vérifie les employés et le store reçus.
+     *
+     * @param int[] $expectedUids
+     * @param array<string, array<int, array<string, int>>> $shiftsByDate
+     */
+    private function calendarService(array $expectedUids, int $expectedStoreId, array $shiftsByDate): ShiftServiceInterface&MockObject
+    {
+        $service = $this->createMock(ShiftServiceInterface::class);
+        $service->expects($this->once())
+            ->method('getCalendarData')
+            ->with($expectedUids, '2026-12-01', '2026-12-31', $expectedStoreId)
+            ->willReturn($shiftsByDate);
+        $service->expects($this->once())
+            ->method('getTimeoffForCalendar')
+            ->with($expectedUids)
+            ->willReturn([]);
+
+        return $service;
+    }
+
+    /**
+     * Deux stores : l'employé 5 travaille dans le premier, le 9 dans le second.
+     *
+     * @param array<string, mixed> $query
+     * @param int[]|null $managedIds
+     * @return array{filter_uids: int[], shift_ids: array<string, int[]>}
+     */
+    private function renderCalendar(ShiftServiceInterface $service, array $query, ?array $managedIds): array
+    {
+        $this->shiftService = $service;
+        $this->stores->method('findAll')->willReturn([['id' => 1, 'name' => 'A'], ['id' => 2, 'name' => 'B']]);
+        $this->storeUsers->method('findByStore')->willReturnCallback(
+            static fn(int $storeId): array => [['user_id' => $storeId === 1 ? 5 : 9]]
+        );
+        $this->users->method('findById')->willReturnCallback(
+            static fn(int $id): array => ['id' => $id, 'display_name' => 'U' . $id, 'is_active' => 1]
+        );
+        $this->writeViewFile('scheduling.shifts-calendar', '<?= json_encode(["filter_uids" => $filter_uids, '
+            . '"shift_ids" => array_map(fn($d) => array_column($d, "id"), $shifts_by_date)]) ?>');
+        $this->writeViewFile('layout.app', "<?php echo \$content ?? '';");
+
+        $_GET = $query + ['month' => '2026-12'];
+        $req  = new Request();
+        $req->setAttribute('auth_user', ['id' => 1]);
+        $req->setAttribute('managed_store_ids', $managedIds);
+
+        $response = $this->controller()->shiftsCalendar($req);
+        $this->assertSame(200, $response->status());
+
+        return json_decode($response->body(), true);
+    }
+
+    // -------------------------------------------------------------------------
     // quickShift
     // -------------------------------------------------------------------------
 
