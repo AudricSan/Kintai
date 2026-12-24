@@ -6,6 +6,8 @@ on:
   pull_request:
     branches: [main, alpha, beta, develop]
 
+# setup-php active le JIT, coupé par défaut dans PHP. Celui de PHP 8.3 fait planter le serveur de test (erreur de
+# segmentation, environ un parcours sur 25) : chaque job le coupe avec ini-values.
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,6 +21,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_sqlite, pdo_mysql, mbstring, gd, intl, curl, openssl
           coverage: none
+          ini-values: opcache.jit=disable
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
@@ -40,6 +43,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_sqlite, mbstring, gd, intl, curl, openssl
           coverage: none
+          ini-values: opcache.jit=disable
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-dev
@@ -61,6 +65,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_sqlite, mbstring, gd, intl, curl, openssl
           coverage: none
+          ini-values: opcache.jit=disable
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-dev
@@ -81,6 +86,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+          ini-values: opcache.jit=disable
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
@@ -125,6 +131,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_sqlite, mbstring, gd, intl, curl, zip, openssl
           coverage: none
+          ini-values: opcache.jit=disable
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-dev
@@ -146,6 +153,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_sqlite, mbstring, gd, intl, curl, zip, openssl
           coverage: none
+          ini-values: opcache.jit=disable
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-dev
@@ -180,6 +188,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_mysql, mbstring, gd, intl, curl, openssl
           coverage: none
+          ini-values: opcache.jit=disable
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-dev
@@ -207,6 +216,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+          ini-values: opcache.jit=disable
 
       - name: Check FR/JA translations are present and up to date
         run: php scripts/check-translations.php

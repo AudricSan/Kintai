@@ -10,6 +10,7 @@ All notable changes to Kintai are documented here.
 - Dashboard: the **collapse button** on widgets is removed (button, styles, script, translations and the `data-widget-collapsed` attribute). Widgets previously collapsed now display normally; the `collapsed` key of saved layouts is kept but ignored.
 
 ### CI
+- The CI turns off the OPcache JIT, which its PHP installer enables although PHP leaves it off by default: with PHP 8.3 it crashed the test server in about 1 crawl out of 25. The crawl now lists the page that really failed instead of stopping at `/login`. The README asks to leave the JIT off.
 - The PHP code now has a formatter, PHP-CS-Fixer (PER-CS): `composer format` fixes, `composer format:check` checks, and the `lint` job refuses unformatted code. The whole code base (views excepted) is reformatted, with no change in behavior.
 - Static analysis goes from PHPStan level 0 to **level 5** with no accepted errors: a stub (`scripts/phpstan/Eloquent.stub`) describes the Eloquent models, the wrong annotations are fixed and unused code is removed. A service whose constructor has a union-typed parameter no longer crashes the container: its default value is used.
 - Dependencies updated within the existing constraints, so that `composer audit` reports nothing: guzzle 8.8.1, carbon 3.16.1, fpdi 2.6.12, phpdotenv 5.8.1, pki-framework 1.6.5, and the packages they require.

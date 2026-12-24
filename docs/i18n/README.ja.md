@@ -76,7 +76,7 @@ Kintaiは、Excelの勤怠表と大企業向けERPの間を埋めるツールで
 
 ### 動作要件
 
-- PHP 8.3以上、Composer 2.x
+- PHP 8.3以上、Composer 2.x。OPcache の JIT は無効のままにしてください（PHP の既定値）。PHP 8.3 ではサーバーがクラッシュすることがあります。
 - `pdo_sqlite` または `pdo_mysql`、`mbstring`、`gd`、`intl`
 
 ### ローカルインストール
