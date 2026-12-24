@@ -20,6 +20,7 @@ use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\AvailabilityGuard;
 use kintai\Core\Services\NotificationService;
 use kintai\Core\Services\ShiftServiceInterface;
+use kintai\Core\Services\ShiftWriter;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftController;
 use kintai\UI\ViewRenderer;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -61,10 +62,17 @@ final class AdminShiftResolveConflictTest extends TestCase
             $this->createStub(StoreUserRepositoryInterface::class),
             $this->createStub(UserShiftTypeRateRepositoryInterface::class),
             new AuditLogger(),
-            $this->notifs,
             $this->createStub(ShiftServiceInterface::class),
             new PermissionService($this->createStub(RoleAssignmentRepositoryInterface::class), $this->createStub(RoleRepositoryInterface::class)),
-            new AvailabilityGuard($this->createStub(AvailabilityRepositoryInterface::class)),
+            new ShiftWriter(
+                $this->shifts,
+                $this->createStub(ShiftTypeRepositoryInterface::class),
+                $this->createStub(StoreRepositoryInterface::class),
+                $this->createStub(StoreUserRepositoryInterface::class),
+                $this->createStub(UserRepositoryInterface::class),
+                new AvailabilityGuard($this->createStub(AvailabilityRepositoryInterface::class)),
+                $this->notifs,
+            ),
         );
     }
 

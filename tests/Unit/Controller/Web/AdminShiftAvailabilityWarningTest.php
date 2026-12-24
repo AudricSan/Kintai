@@ -19,6 +19,7 @@ use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\AvailabilityGuard;
 use kintai\Core\Services\NotificationService;
 use kintai\Core\Services\ShiftServiceInterface;
+use kintai\Core\Services\ShiftWriter;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftController;
 use kintai\UI\ViewRenderer;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -69,10 +70,17 @@ final class AdminShiftAvailabilityWarningTest extends TestCase
             $this->createStub(StoreUserRepositoryInterface::class),
             $this->createStub(UserShiftTypeRateRepositoryInterface::class),
             new AuditLogger(),
-            $this->createStub(NotificationService::class),
             $this->createStub(ShiftServiceInterface::class),
             new PermissionService($this->createStub(RoleAssignmentRepositoryInterface::class), $this->createStub(RoleRepositoryInterface::class)),
-            new AvailabilityGuard($availabilities),
+            new ShiftWriter(
+                $this->shifts,
+                $this->createStub(ShiftTypeRepositoryInterface::class),
+                $this->createStub(StoreRepositoryInterface::class),
+                $this->createConfiguredStub(StoreUserRepositoryInterface::class, ['findMembership' => ['id' => 1, 'is_active' => 1]]),
+                $this->createStub(UserRepositoryInterface::class),
+                new AvailabilityGuard($availabilities),
+                $this->createStub(NotificationService::class),
+            ),
         );
     }
 
@@ -188,6 +196,22 @@ final class AdminShiftAvailabilityWarningTest extends TestCase
 
         $forced = $this->controller->moveShift($this->jsonRequest($body + ['force_availability' => true], 9));
         $this->assertSame(200, $forced->status());
+    }
+
+    public function testAnUnreadableTimeByDragAnswers422WithoutSaving(): void
+    {
+        $this->shifts->expects($this->never())->method('save');
+
+        $this->assertSame(422, $this->controller->moveShift($this->jsonRequest(['start_time' => '25:99'], 9))->status());
+        $this->assertSame(422, $this->controller->quickShift($this->jsonRequest(['store_id' => 1, 'shift_date' => 'demain']))->status());
+    }
+
+    public function testTheFormRefusesAnImpossibleDate(): void
+    {
+        $this->shifts->expects($this->never())->method('save');
+        $this->expectException(\kintai\Core\Exceptions\ValidationException::class);
+
+        $this->controller->storeShift($this->postRequest($this->shiftPost('2026-02-30')));
     }
 
     public function testChangingOnlyTheHoursByDragDoesNotWarn(): void

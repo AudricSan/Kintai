@@ -114,7 +114,7 @@
     });
 
     /* ── Déplacement d'un shift ──────────────────────
-       Si l'employé s'est déclaré non disponible ce jour-là, le serveur répond 409 « availability_conflict » : on
+       Si le déplacement est à confirmer (employé non disponible ce jour-là), le serveur répond 409 avec un « code » : on
        affiche l'encadré (Annuler en action principale) et « Forcer l'horaire » rejoue la requête avec le drapeau. */
     var _pendingMove = null;
 
@@ -126,7 +126,7 @@
         }).then(function (r) {
             if (r.ok) { window.location.reload(); return; }
             r.json().then(function (d) {
-                if (r.status === 409 && d.code === 'availability_conflict' && !payload.force_availability) {
+                if (r.status === 409 && d.code && !payload.force_availability) {
                     askAvailability(d.error, id, payload);
                     return;
                 }
