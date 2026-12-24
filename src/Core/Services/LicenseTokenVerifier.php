@@ -18,9 +18,7 @@ namespace kintai\Core\Services;
  */
 final class LicenseTokenVerifier
 {
-    public function __construct(private readonly ?string $publicKeyPem)
-    {
-    }
+    public function __construct(private readonly ?string $publicKeyPem) {}
 
     public function isConfigured(): bool
     {

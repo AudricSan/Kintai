@@ -13,8 +13,7 @@ final readonly class BundleInstallResult
         public ?string $error,
         public ?BundleManifest $manifest,
         public bool $activated,
-    ) {
-    }
+    ) {}
 
     public static function failure(string $error): self
     {

@@ -49,7 +49,7 @@ final class MarkAnonymizedUsersAsDeletedTest extends TestCase
             ]);
         }
 
-        $loader = new class($this->capsule) {
+        $loader = new class ($this->capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object

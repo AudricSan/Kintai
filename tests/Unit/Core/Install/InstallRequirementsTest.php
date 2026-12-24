@@ -15,7 +15,7 @@ final class InstallRequirementsTest extends TestCase
         return new InstallRequirements(
             sys_get_temp_dir() . '/kintai_req_' . uniqid(),
             $php,
-            static fn (string $ext): bool => !in_array($ext, $missing, true),
+            static fn(string $ext): bool => !in_array($ext, $missing, true),
             static function (string $path) use ($readOnly): bool {
                 foreach ($readOnly as $suffix) {
                     if (str_ends_with(str_replace('\\', '/', $path), $suffix)) {

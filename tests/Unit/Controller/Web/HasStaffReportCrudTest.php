@@ -33,7 +33,7 @@ final class HasStaffReportCrudTest extends TestCase
         $storeUsers = $this->storeUsers;
 
         if ($withStoreUsers) {
-            return new class($stores, $storeUsers) {
+            return new class ($stores, $storeUsers) {
                 use HasAdminAccess;
                 use HasStaffReportCrud;
 
@@ -53,7 +53,7 @@ final class HasStaffReportCrudTest extends TestCase
             };
         }
 
-        return new class($stores) {
+        return new class ($stores) {
             use HasAdminAccess;
             use HasStaffReportCrud;
 

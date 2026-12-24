@@ -37,7 +37,7 @@ final class DashboardLayoutControllerTest extends TestCase
         $this->prefs->method('getLayout')->with(7, 'admin')->willReturn(null);
         $this->prefs->expects($this->once())->method('saveLayout')->with(7, 'admin', [
             'order'  => ['shifts_today', 'dashboard_alerts', 'store_stats_summary', 'financial_overview', 'hr_absenteeism', 'kpi_counters',
-                         'emp_shifts_today', 'emp_upcoming', 'emp_monthly_stats'],
+                'emp_shifts_today', 'emp_upcoming', 'emp_monthly_stats'],
             'widths' => ['shifts_today' => 'half', 'kpi_counters' => 'full'],
         ]);
 
@@ -77,7 +77,7 @@ final class DashboardLayoutControllerTest extends TestCase
         $this->prefs->expects($this->once())->method('saveWidgets')->with(7, ['kpi_counters', 'hr_absenteeism', 'shifts_today'], 'admin');
         $this->prefs->expects($this->once())->method('saveLayout')->with(7, 'admin', [
             'order'  => ['hr_absenteeism', 'kpi_counters', 'dashboard_alerts', 'store_stats_summary', 'financial_overview',
-                         'emp_shifts_today', 'emp_upcoming', 'emp_monthly_stats', 'shifts_today'],
+                'emp_shifts_today', 'emp_upcoming', 'emp_monthly_stats', 'shifts_today'],
             'widths' => $saved['widths'],
         ]);
 

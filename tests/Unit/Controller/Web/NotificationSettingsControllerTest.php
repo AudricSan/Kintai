@@ -130,7 +130,7 @@ final class NotificationSettingsControllerTest extends TestCase
         $subscriptions->method('findByUser')->willReturn([['id' => 1]]);
         $devices = $this->createStub(DevicePushTokenRepositoryInterface::class);
 
-        $transport = new class($this) implements MailTransportInterface {
+        $transport = new class ($this) implements MailTransportInterface {
             public function __construct(private NotificationSettingsControllerTest $test) {}
 
             public function send(string $fromAddress, string $fromName, array $to, string $subject, string $htmlBody, array $attachmentPaths = [], array $extraHeaders = []): bool

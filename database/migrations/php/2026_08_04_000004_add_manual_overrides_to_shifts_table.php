@@ -13,7 +13,7 @@ use Illuminate\Database\Schema\Blueprint;
  * en priorité sur la résolution automatique (taux perso/type de shift, durée-pause).
  * NULL = pas d'ajustement, comportement automatique inchangé.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('shifts', 'hourly_rate_override')) {

@@ -16,7 +16,7 @@ use Illuminate\Database\Schema\Blueprint;
  * sélecteur de formulaire, migrés vers le RBAC dynamique dans cette même
  * passe (phase 4). Rien ne les lit ni ne les écrit plus.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('users', 'is_admin')) {
@@ -74,7 +74,7 @@ return new class($this->capsule) extends Migration {
         foreach ($indexes as $index) {
             $quotedName = '"' . str_replace('"', '""', $index->name) . '"';
             $columns = array_map(
-                static fn ($col) => $col->name,
+                static fn($col) => $col->name,
                 $connection->select("PRAGMA index_info({$quotedName})")
             );
             if ($columns === ['store_id', 'role']) {

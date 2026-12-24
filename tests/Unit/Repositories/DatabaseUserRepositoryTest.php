@@ -42,9 +42,9 @@ final class DatabaseUserRepositoryTest extends TestCase
     private function user(int $id, string $email = 'user@test.com', ?string $empCode = null): array
     {
         return [
-            'id' => $id, 
-            'email' => $email, 
-            'employee_code' => $empCode, 
+            'id' => $id,
+            'email' => $email,
+            'employee_code' => $empCode,
             'is_active' => 1,
             'password_hash' => 'hash',
             'first_name' => 'First',
@@ -151,7 +151,7 @@ final class DatabaseUserRepositoryTest extends TestCase
     public function testSaveCreatesUser(): void
     {
         $data = [
-            'email' => 'new@test.com', 
+            'email' => 'new@test.com',
             'is_active' => 1,
             'password_hash' => 'hash',
             'first_name' => 'First',
@@ -162,23 +162,23 @@ final class DatabaseUserRepositoryTest extends TestCase
         $result = $this->repo->save($data);
         $this->assertArrayHasKey('id', $result);
         $this->assertEquals('new@test.com', $result['email']);
-        
+
         $this->assertCount(1, EloquentUser::all());
     }
 
     public function testSaveUpdatesUser(): void
     {
         $user = EloquentUser::create([
-            'email' => 'old@test.com', 
-            'password_hash' => 'h', 
-            'first_name' => 'F', 
-            'last_name' => 'L', 
+            'email' => 'old@test.com',
+            'password_hash' => 'h',
+            'first_name' => 'F',
+            'last_name' => 'L',
             'display_name' => 'D'
         ]);
-        
+
         $data = ['id' => $user->id, 'email' => 'updated@test.com'];
         $result = $this->repo->save($data);
-        
+
         $this->assertEquals('updated@test.com', $result['email']);
         $this->assertEquals('updated@test.com', EloquentUser::find($user->id)->email);
     }
@@ -190,13 +190,13 @@ final class DatabaseUserRepositoryTest extends TestCase
     public function testDeleteDeletesUser(): void
     {
         $user = EloquentUser::create([
-            'email' => 'del@test.com', 
-            'password_hash' => 'h', 
-            'first_name' => 'F', 
-            'last_name' => 'L', 
+            'email' => 'del@test.com',
+            'password_hash' => 'h',
+            'first_name' => 'F',
+            'last_name' => 'L',
             'display_name' => 'D'
         ]);
-        
+
         $count = $this->repo->delete($user->id);
         $this->assertEquals(1, $count);
         $this->assertNull(EloquentUser::find($user->id));

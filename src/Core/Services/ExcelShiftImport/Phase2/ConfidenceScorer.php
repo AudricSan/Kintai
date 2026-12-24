@@ -27,10 +27,10 @@ final class ConfidenceScorer
     {
         $score = 0;
 
-        if ($this->hasValidName($segment)) $score += self::PTS_NAME;
-        if ($segment->hasTopBorder && $segment->hasBottomBorder) $score += self::PTS_BORDERS;
-        if ($segment->durationMinutes >= 240) $score += self::PTS_DUR_4H;
-        if ($segment->durationMinutes >= 480) $score += self::PTS_DUR_8H;
+        if ($this->hasValidName($segment)) { $score += self::PTS_NAME; }
+        if ($segment->hasTopBorder && $segment->hasBottomBorder) { $score += self::PTS_BORDERS; }
+        if ($segment->durationMinutes >= 240) { $score += self::PTS_DUR_4H; }
+        if ($segment->durationMinutes >= 480) { $score += self::PTS_DUR_8H; }
 
         if ($qualifiedType === 'absence') {
             // Plus le score est bas, plus c'est probablement une absence
@@ -44,10 +44,10 @@ final class ConfidenceScorer
     private function hasValidName(SegmentDTO $segment): bool
     {
         $name = $segment->employeeName;
-        if ($name === null || trim($name) === '') return false;
+        if ($name === null || trim($name) === '') { return false; }
         $t = trim($name);
-        if (preg_match('/^\d+$/', $t)) return false;
-        if (mb_strlen($t) <= 1)        return false;
+        if (preg_match('/^\d+$/', $t)) { return false; }
+        if (mb_strlen($t) <= 1) {        return false; }
         return true;
     }
 }

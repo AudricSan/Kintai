@@ -51,7 +51,7 @@ final class WebPushServiceTest extends TestCase
         $this->keys->ensure();
 
         $test = $this;
-        $this->subscriptions = new class($this->rows, $this->deleted, $this->touched) implements WebPushSubscriptionRepositoryInterface {
+        $this->subscriptions = new class ($this->rows, $this->deleted, $this->touched) implements WebPushSubscriptionRepositoryInterface {
             public function __construct(private array &$rows, private array &$deleted, private array &$touched) {}
 
             public function findByUser(int $userId): array { return $this->findByUsers([$userId])[$userId] ?? []; }
@@ -90,7 +90,7 @@ final class WebPushServiceTest extends TestCase
 
     private function service(): WebPushService
     {
-        $client = new class($this) implements ClientInterface {
+        $client = new class ($this) implements ClientInterface {
             public function __construct(private WebPushServiceTest $test) {}
 
             public function sendRequest(RequestInterface $request): ResponseInterface
@@ -106,7 +106,7 @@ final class WebPushServiceTest extends TestCase
     public function handle(RequestInterface $request): ResponseInterface
     {
         if ($this->networkDown) {
-            throw new class('réseau coupé') extends \RuntimeException implements \Psr\Http\Client\ClientExceptionInterface {};
+            throw new class ('réseau coupé') extends \RuntimeException implements \Psr\Http\Client\ClientExceptionInterface {};
         }
         $this->sent[] = $request;
         return new PsrResponse($this->statusByEndpoint[(string) $request->getUri()] ?? 201);
@@ -119,7 +119,7 @@ final class WebPushServiceTest extends TestCase
         $this->rows[] = $this->subscription(2, 7, 'https://toujours-public.exemple.org/b');
 
         $validator = new WebPushEndpointValidator(static fn(string $host): array => str_starts_with($host, 'devenu-interne.') ? ['10.0.0.5'] : ['142.250.74.10']);
-        $client = new class($this) implements ClientInterface {
+        $client = new class ($this) implements ClientInterface {
             public function __construct(private WebPushServiceTest $test) {}
 
             public function sendRequest(RequestInterface $request): ResponseInterface

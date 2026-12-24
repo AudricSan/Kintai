@@ -35,8 +35,7 @@ final readonly class BundleManifest
         // déclare pas : il est alors incompatible (bundle antérieur au contrat versionné). kintai_core.min/max n'est
         // plus qu'informatif.
         public ?string $contractConstraint = null,
-    ) {
-    }
+    ) {}
 
     /**
      * Schéma de bundle.json : une phrase par défaut constaté, pour que l'auteur sache quoi corriger (installation,

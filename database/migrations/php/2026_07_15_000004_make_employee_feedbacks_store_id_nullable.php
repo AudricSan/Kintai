@@ -14,7 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
  * aussi côté admin/owner (voir FeedbackController::submit()), store_id doit
  * pouvoir rester vide pour ces comptes plutôt que de bloquer la soumission.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $this->dropStoreIdForeignAndIndex();

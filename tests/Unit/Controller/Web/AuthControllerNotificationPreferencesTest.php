@@ -177,7 +177,7 @@ final class AuthControllerNotificationPreferencesTest extends TestCase
         $this->controller->saveNotificationPreferences(new Request());
 
         // 4 types du Core, tout décoché : écart partout où le défaut était « activé » (4 push + 2 e-mails).
-        $this->assertSame(6,NotificationPreference::where('enabled', false)->count());
+        $this->assertSame(6, NotificationPreference::where('enabled', false)->count());
         $this->assertNull($this->usersById[9]['quiet_hours_start']);
     }
 

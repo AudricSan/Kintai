@@ -22,11 +22,11 @@ final class Alert implements ComponentInterface
         return new self($message);
     }
 
-    public function success(): self     { $this->variant = 'success'; return $this; }
-    public function info(): self        { $this->variant = 'info'; return $this; }
-    public function warning(): self     { $this->variant = 'warning'; return $this; }
-    public function danger(): self      { $this->variant = 'danger'; return $this; }
-    public function error(): self       { $this->variant = 'danger'; return $this; }
+    public function success(): self { $this->variant = 'success'; return $this; }
+    public function info(): self { $this->variant = 'info'; return $this; }
+    public function warning(): self { $this->variant = 'warning'; return $this; }
+    public function danger(): self { $this->variant = 'danger'; return $this; }
+    public function error(): self { $this->variant = 'danger'; return $this; }
     public function dismissible(): self { $this->dismissible = true; return $this; }
 
     public function render(): string

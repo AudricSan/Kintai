@@ -14,12 +14,8 @@ use kintai\Core\Database\Migration;
  *
  * Elle reste listée (et non supprimée) pour que les instances qui l'ont déjà jouée ne la voient pas disparaître.
  */
-return new class($this->capsule) extends Migration {
-    public function up(): void
-    {
-    }
+return new class ($this->capsule) extends Migration {
+    public function up(): void {}
 
-    public function down(): void
-    {
-    }
+    public function down(): void {}
 };

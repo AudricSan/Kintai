@@ -58,7 +58,7 @@ final class DemoDataSeeder
     public static function accounts(): array
     {
         return array_map(
-            static fn (array $p): array => ['name' => $p[0] . ' ' . $p[1], 'email' => $p[2], 'role' => $p[3]],
+            static fn(array $p): array => ['name' => $p[0] . ' ' . $p[1], 'email' => $p[2], 'role' => $p[3]],
             self::PEOPLE,
         );
     }

@@ -43,8 +43,7 @@ final class BundleInstallerService
         private readonly ?BundleMigrationRunner $migrationRunner = null,
         // Droits du rôle Manager pour les catégories déclarées, à la première installation d'un bundle.
         private readonly ?BundlePermissionGranter $permissionGranter = null,
-    ) {
-    }
+    ) {}
 
     public function getLastError(): ?string
     {

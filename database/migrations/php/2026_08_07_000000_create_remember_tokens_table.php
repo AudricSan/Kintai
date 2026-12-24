@@ -17,7 +17,7 @@ use Illuminate\Database\Schema\Blueprint;
  * sélecteur sert à la recherche en base (indexé), et seul le hash SHA-256 du validateur est
  * stocké — un accès en lecture à la table ne suffit donc pas à usurper une session.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasTable('remember_tokens')) {

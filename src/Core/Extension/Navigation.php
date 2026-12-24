@@ -61,8 +61,8 @@ final class Navigation
             $unique[$item->key] ??= $item;
         }
         $items = array_values($unique);
-        usort($items, static fn(NavItem $a, NavItem $b): int =>
-            [array_search($a->section, NavItem::SECTIONS, true), $a->order, $a->key]
+        usort($items, static fn(NavItem $a, NavItem $b): int
+            => [array_search($a->section, NavItem::SECTIONS, true), $a->order, $a->key]
             <=> [array_search($b->section, NavItem::SECTIONS, true), $b->order, $b->key]);
 
         return $items;

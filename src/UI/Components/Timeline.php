@@ -30,19 +30,19 @@ final class Timeline implements ComponentInterface
         return new self();
     }
 
-    public function days(array $days): self                    { $this->days = $days; return $this; }
-    public function shiftsByDateUser(array $data): self        { $this->shiftsByDateUser = $data; return $this; }
-    public function usersMap(array $map): self                 { $this->usersMap = $map; return $this; }
-    public function userColorMap(array $map): self             { $this->userColorMap = $map; return $this; }
-    public function typesMap(array $map): self                 { $this->typesMap = $map; return $this; }
-    public function myUserId(int $id): self                    { $this->myUserId = $id; return $this; }
-    public function today(string $date): self                  { $this->today = $date; return $this; }
-    public function tStart(int $min): self                     { $this->tStart = $min; return $this; }
-    public function tTotal(int $min): self                     { $this->tTotal = $min; return $this; }
-    public function minStaffDay(int $n): self                  { $this->minStaffDay = $n; return $this; }
-    public function minShiftMin(int $n): self                  { $this->minShiftMin = $n; return $this; }
-    public function maxShiftMin(int $n): self                  { $this->maxShiftMin = $n; return $this; }
-    public function lowStaffRange(int $start, int $end): self  { $this->lowStaffStart = $start; $this->lowStaffEnd = $end; return $this; }
+    public function days(array $days): self { $this->days = $days; return $this; }
+    public function shiftsByDateUser(array $data): self { $this->shiftsByDateUser = $data; return $this; }
+    public function usersMap(array $map): self { $this->usersMap = $map; return $this; }
+    public function userColorMap(array $map): self { $this->userColorMap = $map; return $this; }
+    public function typesMap(array $map): self { $this->typesMap = $map; return $this; }
+    public function myUserId(int $id): self { $this->myUserId = $id; return $this; }
+    public function today(string $date): self { $this->today = $date; return $this; }
+    public function tStart(int $min): self { $this->tStart = $min; return $this; }
+    public function tTotal(int $min): self { $this->tTotal = $min; return $this; }
+    public function minStaffDay(int $n): self { $this->minStaffDay = $n; return $this; }
+    public function minShiftMin(int $n): self { $this->minShiftMin = $n; return $this; }
+    public function maxShiftMin(int $n): self { $this->maxShiftMin = $n; return $this; }
+    public function lowStaffRange(int $start, int $end): self { $this->lowStaffStart = $start; $this->lowStaffEnd = $end; return $this; }
 
     public function render(): string
     {
@@ -178,7 +178,7 @@ final class Timeline implements ComponentInterface
     {
         $sm = $sh['_sm'] ?? $this->atMin($sh['start_time'] ?? '00:00');
         $em = $sh['_em'] ?? $this->atMin($sh['end_time'] ?? '00:00');
-        if (!empty($sh['cross_midnight']) || $em <= $sm) $em += 1440;
+        if (!empty($sh['cross_midnight']) || $em <= $sm) { $em += 1440; }
         if ($sm < $this->tStart) { $sm += 1440; $em += 1440; }
 
         $left  = ($sm - $this->tStart) / $this->tTotal * 100;
@@ -236,7 +236,7 @@ final class Timeline implements ComponentInterface
         foreach ($dayShifts as $_sh) {
             $_sm = $this->atMin($_sh['start_time'] ?? '00:00');
             $_em = $this->atMin($_sh['end_time']   ?? '00:00');
-            if (!empty($_sh['cross_midnight']) || $_em <= $_sm) $_em += 1440;
+            if (!empty($_sh['cross_midnight']) || $_em <= $_sm) { $_em += 1440; }
             if ($_sm < $this->tStart) { $_sm += 1440; $_em += 1440; }
             $diag[] = array_merge($_sh, ['_sm' => $_sm, '_em' => $_em]);
         }
@@ -257,7 +257,7 @@ final class Timeline implements ComponentInterface
         $longShifts  = [];
 
         $byUser = [];
-        foreach ($diag as $_sh) $byUser[$_sh['_uid']][] = $_sh;
+        foreach ($diag as $_sh) { $byUser[$_sh['_uid']][] = $_sh; }
         foreach ($byUser as $_uid => $_ushifts) {
             usort($_ushifts, fn($a, $b) => $a['_sm'] - $b['_sm']);
             for ($_i = 1; $_i < count($_ushifts); $_i++) {
@@ -282,8 +282,8 @@ final class Timeline implements ComponentInterface
         }
 
         $lowExempt = function (int $h): bool {
-            if ($this->lowStaffStart < 0 || $this->lowStaffEnd < 0) return false;
-            if ($this->lowStaffStart < $this->lowStaffEnd) return $h >= $this->lowStaffStart && $h < $this->lowStaffEnd;
+            if ($this->lowStaffStart < 0 || $this->lowStaffEnd < 0) { return false; }
+            if ($this->lowStaffStart < $this->lowStaffEnd) { return $h >= $this->lowStaffStart && $h < $this->lowStaffEnd; }
             return $h >= $this->lowStaffStart || $h < $this->lowStaffEnd;
         };
 
@@ -293,8 +293,7 @@ final class Timeline implements ComponentInterface
             for ($_h = 0; $_h < 24; $_h++) {
                 $_cnt = $hourlyStaff[$_h];
                 if ($_cnt > 0 && $_cnt < $this->minStaffDay && !$lowExempt($_h)) {
-                    if (!$inRange) { $inRange = true; $rStart = $_h; $rMin = $_cnt; }
-                    else { $rMin = min($rMin, $_cnt); }
+                    if (!$inRange) { $inRange = true; $rStart = $_h; $rMin = $_cnt; } else { $rMin = min($rMin, $_cnt); }
                 } else {
                     if ($inRange) {
                         $understaffedRanges[] = sprintf('%02d:00–%02d:00 (%d/%d)', $rStart, $_h, $rMin, $this->minStaffDay);
@@ -338,7 +337,7 @@ final class Timeline implements ComponentInterface
         foreach ($rawShifts as $s) {
             $sm = $s['_sm'] ?? $this->atMin($s['start_time'] ?? '00:00');
             $em = $s['_em'] ?? $this->atMin($s['end_time'] ?? '00:00');
-            if (!empty($s['cross_midnight']) || $em <= $sm) $em += 1440;
+            if (!empty($s['cross_midnight']) || $em <= $sm) { $em += 1440; }
             if ($sm < $this->tStart) { $sm += 1440; $em += 1440; }
             $normalized[] = array_merge($s, ['_sm' => $sm, '_em' => $em]);
         }
@@ -379,8 +378,8 @@ final class Timeline implements ComponentInterface
     private function wcagContrastColor(string $hex): string
     {
         $hex = ltrim($hex, '#');
-        if (strlen($hex) !== 6 && strlen($hex) !== 3) return '#ffffff';
-        if (strlen($hex) === 3) $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        if (strlen($hex) !== 6 && strlen($hex) !== 3) { return '#ffffff'; }
+        if (strlen($hex) === 3) { $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2]; }
         $r = hexdec(substr($hex, 0, 2)) / 255;
         $g = hexdec(substr($hex, 2, 2)) / 255;
         $b = hexdec(substr($hex, 4, 2)) / 255;

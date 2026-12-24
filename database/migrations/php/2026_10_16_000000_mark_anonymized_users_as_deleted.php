@@ -12,7 +12,7 @@ use kintai\Core\Database\Migration;
  * n'avaient pas deleted_at : on le renseigne pour qu'ils disparaissent aussi des listes. Ils se reconnaissent
  * à leur adresse de remplacement « deleted-{id}@kintai.local » et à leur état inactif.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $schema = $this->schema();

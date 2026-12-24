@@ -112,7 +112,7 @@ final class HomeController
 
         $shiftsToday = array_map(function (array $s) use ($storesMap, $usersMap): array {
             $s['store_name'] = $storesMap[(int) ($s['store_id'] ?? 0)] ?? ('Store #' . (int) ($s['store_id'] ?? 0));
-            $s['user_name']  = $usersMap[(int)  ($s['user_id']  ?? 0)] ?? ('User #'  . (int) ($s['user_id']  ?? 0));
+            $s['user_name']  = $usersMap[(int) ($s['user_id']  ?? 0)] ?? ('User #' . (int) ($s['user_id']  ?? 0));
             return $s;
         }, $shiftsToday);
 

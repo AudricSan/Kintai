@@ -15,7 +15,7 @@ use Illuminate\Database\Schema\Blueprint;
  *
  * Remplissage : chaque magasin existant reçoit un alias tiré de son nom (sans translittération).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasTable('route_slugs')) {

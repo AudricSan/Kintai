@@ -22,19 +22,19 @@ final class Badge implements ComponentInterface
         return new self($label);
     }
 
-    public function active(): self    { $this->variant = 'active'; return $this; }
-    public function inactive(): self  { $this->variant = 'inactive'; return $this; }
-    public function pending(): self   { $this->variant = 'pending'; return $this; }
-    public function success(): self   { $this->variant = 'success'; return $this; }
-    public function danger(): self    { $this->variant = 'danger'; return $this; }
-    public function warning(): self   { $this->variant = 'warning'; return $this; }
-    public function info(): self      { $this->variant = 'info'; return $this; }
-    public function neutral(): self   { $this->variant = 'neutral'; return $this; }
-    public function admin(): self     { $this->variant = 'admin'; return $this; }
-    public function staff(): self     { $this->variant = 'staff'; return $this; }
-    public function store(): self     { $this->variant = 'store'; return $this; }
-    public function primary(): self   { $this->variant = 'primary'; return $this; }
-    public function muted(): self     { $this->variant = 'muted'; return $this; }
+    public function active(): self { $this->variant = 'active'; return $this; }
+    public function inactive(): self { $this->variant = 'inactive'; return $this; }
+    public function pending(): self { $this->variant = 'pending'; return $this; }
+    public function success(): self { $this->variant = 'success'; return $this; }
+    public function danger(): self { $this->variant = 'danger'; return $this; }
+    public function warning(): self { $this->variant = 'warning'; return $this; }
+    public function info(): self { $this->variant = 'info'; return $this; }
+    public function neutral(): self { $this->variant = 'neutral'; return $this; }
+    public function admin(): self { $this->variant = 'admin'; return $this; }
+    public function staff(): self { $this->variant = 'staff'; return $this; }
+    public function store(): self { $this->variant = 'store'; return $this; }
+    public function primary(): self { $this->variant = 'primary'; return $this; }
+    public function muted(): self { $this->variant = 'muted'; return $this; }
     public function variant(string $v): self { $this->variant = $v; return $this; }
 
     public function status(string $status): self
@@ -52,8 +52,8 @@ final class Badge implements ComponentInterface
         return $this;
     }
 
-    public function sm(): self        { $this->size = 'sm'; return $this; }
-    public function xs(): self        { $this->size = 'xs'; return $this; }
+    public function sm(): self { $this->size = 'sm'; return $this; }
+    public function xs(): self { $this->size = 'xs'; return $this; }
 
     public function render(): string
     {

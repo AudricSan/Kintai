@@ -13,7 +13,7 @@ use Illuminate\Database\Schema\Blueprint;
  * Index simple (pas unique) : une collision de hachage est impossible en pratique, mais une contrainte unique
  * ferait échouer la migration sur une base qui contiendrait déjà des doublons pour une raison quelconque.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     private const INDEX = 'password_reset_tokens_token_index';
 
     public function up(): void

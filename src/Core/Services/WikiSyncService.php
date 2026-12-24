@@ -60,7 +60,7 @@ final class WikiSyncService
 
         // L'anglais d'abord : la ligne de langue (🌐) de chaque page anglaise donne le nom du fichier traduit.
         $langs = WikiContentService::supportedLangs();
-        usort($langs, static fn (string $a, string $b): int => ($b === 'en') <=> ($a === 'en'));
+        usort($langs, static fn(string $a, string $b): int => ($b === 'en') <=> ($a === 'en'));
 
         /** @var array<string, array<string, string>> $localNames slug anglais => [langue => nom de fichier] */
         $localNames = [];

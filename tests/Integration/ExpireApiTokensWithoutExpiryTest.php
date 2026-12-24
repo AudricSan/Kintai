@@ -48,7 +48,7 @@ final class ExpireApiTokensWithoutExpiryTest extends TestCase
         $db->table('api_tokens')->insert(['id' => 1, 'user_id' => 1, 'token' => str_repeat('a', 64), 'expires_at' => null]);
         $db->table('api_tokens')->insert(['id' => 2, 'user_id' => 1, 'token' => str_repeat('b', 64), 'expires_at' => '2030-01-01 00:00:00']);
 
-        $loader = new class($this->capsule) {
+        $loader = new class ($this->capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object

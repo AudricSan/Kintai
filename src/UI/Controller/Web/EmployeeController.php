@@ -188,7 +188,7 @@ final class EmployeeController
         foreach ($myStoreIds as $sid) {
             foreach ($this->storeUsers->findByStore($sid) as $m) {
                 $mid = (int) $m['user_id'];
-                if ($mid !== $userId) $colleagueIds[$mid] = true;
+                if ($mid !== $userId) { $colleagueIds[$mid] = true; }
             }
         }
 
@@ -248,7 +248,7 @@ final class EmployeeController
             'stores_map'     => $storesMap,
             'week_start_day' => $weekStartDay,
             'ical_links'     => $icalLinks,
-            'is_manager_view'=> false,
+            'is_manager_view' => false,
         ], 'layout.app'));
     }
 
@@ -434,7 +434,7 @@ final class EmployeeController
         if ($filterStoreId > 0) {
             foreach ($this->shifts->findByStore($filterStoreId) as $s) {
                 $d = $s['shift_date'] ?? '';
-                if ($d < $rangeStart || $d > $rangeEnd) continue;
+                if ($d < $rangeStart || $d > $rangeEnd) { continue; }
                 $uid = (int) ($s['user_id'] ?? 0);
                 $shiftsByDateUser[$d][$uid][] = $s;
             }

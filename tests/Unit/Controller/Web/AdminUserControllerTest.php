@@ -53,7 +53,7 @@ final class AdminUserControllerTest extends TestCase
         $this->ensureViewFile('staff.users-form');
         $this->ensureViewFile('staff.users-export-pdf');
         $this->ensureViewFile('layout.app');
-        
+
         $this->users = $this->createStub(UserRepositoryInterface::class);
         $this->stores = $this->createStub(StoreRepositoryInterface::class);
         $this->storeUsers = $this->createStub(StoreUserRepositoryInterface::class);
@@ -161,9 +161,9 @@ final class AdminUserControllerTest extends TestCase
 
         $this->users->method('findAll')->willReturn([
             ['id' => 5, 'employee_code' => 'E005', 'last_name' => 'Dupont', 'first_name' => 'Jean',
-             'display_name' => 'Jean Dupont', 'email' => 'jean@test.com', 'phone' => '0102030405',
-             'mobile_phone' => '0601020304', 'postal_code' => '75001', 'address' => 'Rue X',
-             'is_admin' => false, 'is_active' => 1, 'deleted_at' => null],
+                'display_name' => 'Jean Dupont', 'email' => 'jean@test.com', 'phone' => '0102030405',
+                'mobile_phone' => '0601020304', 'postal_code' => '75001', 'address' => 'Rue X',
+                'is_admin' => false, 'is_active' => 1, 'deleted_at' => null],
         ]);
         $this->stores->method('findAll')->willReturn([['id' => 1, 'name' => 'Store A']]);
         $this->storeUsers->expects($this->atLeastOnce())->method('findByUser')->with(5)->willReturn([['store_id' => 1]]);
@@ -1193,7 +1193,7 @@ final class AdminUserControllerTest extends TestCase
         $req->setAttribute('managed_store_ids', [1]);
         $req->setRouteParams(['id' => '10']);
 
-        $this->userRates->expects($this->once())->method('save')->willReturnCallback(fn (array $d) => $d + ['id' => 1]);
+        $this->userRates->expects($this->once())->method('save')->willReturnCallback(fn(array $d) => $d + ['id' => 1]);
 
         $response = $this->controller()->setUserRate($req);
 

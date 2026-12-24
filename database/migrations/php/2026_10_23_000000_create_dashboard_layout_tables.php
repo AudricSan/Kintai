@@ -14,7 +14,7 @@ use kintai\Core\Database\Migration;
  *
  * Pas de clés étrangères : SQLite n'applique pas les suppressions en cascade ici, le code supprime les lignes liées.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasTable('user_dashboard_layouts')) {

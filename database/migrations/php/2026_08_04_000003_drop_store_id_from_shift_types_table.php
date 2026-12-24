@@ -14,7 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
  * contrainte d'unicité de code, décision explicite : un même code peut
  * réapparaître librement) disparaît de shift_types.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasColumn('shift_types', 'store_id')) {

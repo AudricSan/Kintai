@@ -13,7 +13,7 @@ use kintai\Core\Extension\Navigation;
  * timeoff) : les masquer n'avait aucun effet. La navigation utilise désormais une seule clé par entrée (voir
  * kintai\Core\Extension\Navigation) ; on convertit les préférences déjà enregistrées pour qu'elles prennent effet.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasTable('user_nav_prefs')) {

@@ -7,7 +7,7 @@ namespace kintai\Database\Migrations;
 use Illuminate\Database\Schema\Blueprint;
 use kintai\Contract\Database\Migration;
 
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         // A migration can be replayed after an uninstall, which keeps the tables: always check first.

@@ -53,7 +53,7 @@ final class AbsencesTest extends TestCase
 
     private static function provider(array $absences, ?\Throwable $fail = null): AbsenceProvider
     {
-        return new class($absences, $fail) implements AbsenceProvider {
+        return new class ($absences, $fail) implements AbsenceProvider {
             public ?array $lastUsers = null;
             public ?array $lastStores = null;
 

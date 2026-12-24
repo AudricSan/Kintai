@@ -15,6 +15,5 @@ final readonly class BundleCatalogEntry
         public BundleRegistryEntry $bundle,
         public string $registryName,
         public string $registryUrl,
-    ) {
-    }
+    ) {}
 }

@@ -22,9 +22,7 @@ final class FakeHelperAssetBundle extends Bundle
         return '1.2.3';
     }
 
-    public function register(): void
-    {
-    }
+    public function register(): void {}
 
     public function getAssetsPath(): ?string
     {

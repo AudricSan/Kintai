@@ -21,16 +21,16 @@ final class Form implements ComponentInterface
         return new self();
     }
 
-    public function method(string $method): self   { $this->method = strtoupper($method); return $this; }
-    public function action(string $url): self       { $this->action = $url; return $this; }
-    public function csrf(): self                    { $this->csrf = true; return $this; }
-    public function put(): self                     { $this->methodSpoof = 'PUT'; return $this; }
-    public function delete(): self                  { $this->methodSpoof = 'DELETE'; return $this; }
+    public function method(string $method): self { $this->method = strtoupper($method); return $this; }
+    public function action(string $url): self { $this->action = $url; return $this; }
+    public function csrf(): self { $this->csrf = true; return $this; }
+    public function put(): self { $this->methodSpoof = 'PUT'; return $this; }
+    public function delete(): self { $this->methodSpoof = 'DELETE'; return $this; }
 
     /**
      * @param string $html Raw HTML content (inputs, buttons, etc.)
      */
-    public function content(string $html): self     { $this->content = $html; return $this; }
+    public function content(string $html): self { $this->content = $html; return $this; }
 
     public function render(): string
     {

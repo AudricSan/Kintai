@@ -11,7 +11,7 @@ use Illuminate\Database\Schema\Blueprint;
  * shift_id manquait de la migration initiale alors que DatabaseFeedbackRepository::findByShift()
  * et FeedbackController s'appuient dessus pour appliquer la contrainte "un feedback par shift".
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('employee_feedbacks', 'shift_id')) {

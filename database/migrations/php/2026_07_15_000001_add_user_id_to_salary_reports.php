@@ -21,7 +21,7 @@ use Illuminate\Database\Schema\Blueprint;
  * application (AdminSalaryReportController::storeSalaryReport()), pas par
  * cette contrainte.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasColumn('salary_reports', 'user_id')) {

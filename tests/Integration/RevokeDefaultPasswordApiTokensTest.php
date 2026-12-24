@@ -47,7 +47,7 @@ final class RevokeDefaultPasswordApiTokensTest extends TestCase
             $db->table('api_tokens')->insert(['user_id' => $userId, 'token' => str_repeat($token, 64)]);
         }
 
-        $loader = new class($this->capsule) {
+        $loader = new class ($this->capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object

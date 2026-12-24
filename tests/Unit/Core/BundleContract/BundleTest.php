@@ -83,9 +83,7 @@ final class FakeBundle extends Bundle
         return 'fake-bundle';
     }
 
-    public function register(): void
-    {
-    }
+    public function register(): void {}
 }
 
 final class FakeVersionedBundle extends Bundle
@@ -100,7 +98,5 @@ final class FakeVersionedBundle extends Bundle
         return '1.2.0';
     }
 
-    public function register(): void
-    {
-    }
+    public function register(): void {}
 }

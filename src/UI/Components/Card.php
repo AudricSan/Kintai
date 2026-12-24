@@ -20,10 +20,10 @@ final class Card implements ComponentInterface
         return new self();
     }
 
-    public function header(string $header): self  { $this->header = $header; return $this; }
-    public function body(string $body): self       { $this->body = $body; return $this; }
-    public function footer(string $footer): self   { $this->footer = $footer; return $this; }
-    public function narrow(): self                 { $this->narrow = true; return $this; }
+    public function header(string $header): self { $this->header = $header; return $this; }
+    public function body(string $body): self { $this->body = $body; return $this; }
+    public function footer(string $footer): self { $this->footer = $footer; return $this; }
+    public function narrow(): self { $this->narrow = true; return $this; }
 
     public function render(): string
     {

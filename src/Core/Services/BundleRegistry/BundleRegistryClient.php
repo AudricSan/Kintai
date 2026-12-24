@@ -22,8 +22,7 @@ final class BundleRegistryClient
     public function __construct(
         private readonly ?\Closure $fetcher = null,
         private readonly HttpFetcher $http = new HttpFetcher(),
-    ) {
-    }
+    ) {}
 
     public function fetchListing(string $url): ?BundleRegistryListing
     {

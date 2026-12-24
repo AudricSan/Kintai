@@ -103,7 +103,7 @@ final class EmployeeStatsService
                 'end'           => substr($s['end_time']   ?? '—', 0, 5),
                 'type_name'     => $typesMap[$tid]['name'] ?? '—',
                 'net_min'       => $netMin,
-                'net_hours_fmt' => $h . 'h' . str_pad((string)$m, 2, '0', STR_PAD_LEFT),
+                'net_hours_fmt' => $h . 'h' . str_pad((string) $m, 2, '0', STR_PAD_LEFT),
                 'pause_min'     => $wage['pause_minutes'],
                 'rate'          => $rate,
                 'rate_fmt'      => $rate > 0 ? format_currency($rate, $currency, $currencyStyle) . __('per_hour_unit') : '—',

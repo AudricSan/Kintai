@@ -196,7 +196,7 @@ final class DatabaseShiftRepositoryTest extends TestCase
     public function testFindByDateReturnsMatchingShifts(): void
     {
         EloquentShift::create(['store_id' => 1, 'user_id' => 10, 'shift_date' => '2025-06-15']);
-        
+
         $result = $this->repo->findByDate(1, '2025-06-15');
         $this->assertCount(1, $result);
         $this->assertEquals('2025-06-15', $result[0]['shift_date']);
@@ -209,7 +209,7 @@ final class DatabaseShiftRepositoryTest extends TestCase
     public function testFindByUserAndDateReturnsResults(): void
     {
         EloquentShift::create(['store_id' => 1, 'user_id' => 10, 'shift_date' => '2025-07-01']);
-        
+
         $result = $this->repo->findByUserAndDate(10, 1, '2025-07-01');
         $this->assertCount(1, $result);
     }
@@ -251,7 +251,7 @@ final class DatabaseShiftRepositoryTest extends TestCase
     {
         $data = ['store_id' => 1, 'user_id' => 10, 'shift_date' => '2025-06-15'];
         $result = $this->repo->save($data);
-        
+
         $this->assertArrayHasKey('id', $result);
         $this->assertEquals(0, $result['ical_sequence']);
         $this->assertCount(1, EloquentShift::all());
@@ -260,15 +260,15 @@ final class DatabaseShiftRepositoryTest extends TestCase
     public function testSaveIncrementsIcalSequenceOnUpdate(): void
     {
         $s = EloquentShift::create([
-            'store_id' => 1, 
-            'user_id' => 10, 
-            'shift_date' => '2025-06-15', 
+            'store_id' => 1,
+            'user_id' => 10,
+            'shift_date' => '2025-06-15',
             'ical_sequence' => 2
         ]);
-        
+
         $data = ['id' => $s->id, 'shift_date' => '2025-06-16'];
         $result = $this->repo->save($data);
-        
+
         $this->assertEquals(3, $result['ical_sequence']);
         $this->assertNotNull($result['updated_at']);
     }
@@ -281,7 +281,7 @@ final class DatabaseShiftRepositoryTest extends TestCase
     {
         $s = EloquentShift::create(['store_id' => 1, 'user_id' => 1, 'shift_date' => '2025-06-15']);
         $count = $this->repo->delete($s->id);
-        
+
         $this->assertEquals(1, $count);
         $this->assertNull(EloquentShift::find($s->id));
     }

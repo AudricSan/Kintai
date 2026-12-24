@@ -14,7 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
  * (réservée au Core) pour ne jamais risquer de collision de nom entre bundles
  * et permettre un nettoyage ciblé par bundle_slug lors d'un uninstall.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasTable('bundle_migrations')) {

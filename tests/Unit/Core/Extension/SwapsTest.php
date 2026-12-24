@@ -53,7 +53,7 @@ final class SwapsTest extends TestCase
     /** @param list<Swap>|\Throwable $swaps */
     private static function provider(array|\Throwable $swaps, array &$calls = []): SwapProvider
     {
-        return new class($swaps, $calls) implements SwapProvider {
+        return new class ($swaps, $calls) implements SwapProvider {
             public function __construct(private readonly array|\Throwable $swaps, private array &$calls) {}
 
             public function swaps(?array $storeIds, ?string $from = null, ?string $to = null): array

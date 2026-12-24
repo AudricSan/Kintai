@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-
 namespace kintai\Core\Repositories;
 
 use kintai\Domain\Eloquent\RouteSlug;
@@ -85,7 +84,7 @@ final class DatabaseUserRepository implements UserRepositoryInterface
             $user = EloquentUser::create($userData);
             $this->recordEmployeeCodeChange((int) $user->id, null, $user->employee_code);
         }
-        
+
         return $user->toArray();
     }
 

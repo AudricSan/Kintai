@@ -23,11 +23,11 @@ final class DeduplicatedShiftDTO
         }
     }
 
-    public function hasDuplicates(): bool  { return $this->duplicateCount > 0; }
+    public function hasDuplicates(): bool { return $this->duplicateCount > 0; }
     public function getEmployeeName(): ?string { return $this->segment->employeeName; }
-    public function getDate(): string      { return $this->segment->date; }
+    public function getDate(): string { return $this->segment->date; }
     public function getStartTime(): string { return $this->segment->startTime; }
-    public function getEndTime(): string   { return $this->segment->endTime; }
+    public function getEndTime(): string { return $this->segment->endTime; }
 
     public function toArray(): array
     {

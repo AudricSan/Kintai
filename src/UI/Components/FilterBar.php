@@ -20,7 +20,7 @@ final class FilterBar implements ComponentInterface
         return new self();
     }
 
-    public function action(string $url): self       { $this->action = $url; return $this; }
+    public function action(string $url): self { $this->action = $url; return $this; }
 
     public function select(string $name, string $label, array $options, string $selected = '', string $placeholder = ''): self
     {

@@ -22,7 +22,7 @@ use kintai\Core\Database\Migration;
  * intention fiable. Sans ligne, getEnabledWidgets() retourne null et
  * les contrôleurs retombent sur le jeu de widgets par défaut (tout activé).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     private const CURRENT_WIDGETS = [
         'admin' => [
             'kpi_counters', 'quick_nav', 'store_stats_summary', 'shifts_today',

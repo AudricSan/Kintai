@@ -16,8 +16,7 @@ final class BundleCatalogService
     public function __construct(
         private readonly BundleRegistryRepositoryInterface $registries,
         private readonly BundleRegistryClient $client,
-    ) {
-    }
+    ) {}
 
     /**
      * @return BundleCatalogEntry[]

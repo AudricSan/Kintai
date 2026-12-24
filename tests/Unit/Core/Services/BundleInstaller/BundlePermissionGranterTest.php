@@ -64,9 +64,7 @@ final class GranterFixtureBundle extends Bundle
         return 'granter-fixture';
     }
 
-    public function register(): void
-    {
-    }
+    public function register(): void {}
 
     public function permissions(): array
     {

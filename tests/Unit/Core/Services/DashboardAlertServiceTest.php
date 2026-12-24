@@ -86,7 +86,7 @@ final class DashboardAlertServiceTest extends TestCase
     /** @param list<PendingRequest> $requests */
     private static function provider(string $key, array $requests): PendingRequestsProvider
     {
-        return new class($key, $requests) implements PendingRequestsProvider {
+        return new class ($key, $requests) implements PendingRequestsProvider {
             public function __construct(private readonly string $k, private readonly array $r) {}
             public function key(): string { return $this->k; }
             public function label(): string { return 'pending_' . $this->k; }

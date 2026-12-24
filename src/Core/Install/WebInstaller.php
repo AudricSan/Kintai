@@ -125,14 +125,14 @@ final class WebInstaller
             if ($tables > 0) {
                 throw new InstallFailure('install_error_database_not_empty', ['name' => self::SQLITE_PATH]);
             }
-            $this->undo[] = static fn () => @file_put_contents($path, '');
+            $this->undo[] = static fn() => @file_put_contents($path, '');
             return;
         }
 
         if (!@touch($path)) {
             throw new InstallFailure('install_error_not_writable', ['name' => 'storage/app/']);
         }
-        $this->undo[] = static fn () => @unlink($path);
+        $this->undo[] = static fn() => @unlink($path);
     }
 
     private function prepareMysql(InstallInput $in): void
@@ -145,7 +145,7 @@ final class WebInstaller
 
         if ((int) $exists->fetchColumn() === 0) {
             $server->exec("CREATE DATABASE `{$name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-            $this->undo[] = fn () => $this->mysqlServer($in)->exec("DROP DATABASE IF EXISTS `{$name}`");
+            $this->undo[] = fn() => $this->mysqlServer($in)->exec("DROP DATABASE IF EXISTS `{$name}`");
             return;
         }
 
@@ -155,7 +155,7 @@ final class WebInstaller
         if ((int) $tables->fetchColumn() > 0) {
             throw new InstallFailure('install_error_database_not_empty', ['name' => $name]);
         }
-        $this->undo[] = fn () => $this->dropMysqlTables($in);
+        $this->undo[] = fn() => $this->dropMysqlTables($in);
     }
 
     private function createOwner(Application $app, InstallInput $in): int

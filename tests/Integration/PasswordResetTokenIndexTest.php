@@ -47,9 +47,7 @@ final class PasswordResetTokenIndexTest extends TestCase
         return (function () use ($file) {
             return require $file;
         })->call(new class ($capsule) {
-            public function __construct(public Capsule $capsule)
-            {
-            }
+            public function __construct(public Capsule $capsule) {}
         });
     }
 

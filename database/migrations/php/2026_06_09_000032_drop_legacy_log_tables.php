@@ -6,7 +6,7 @@ namespace kintai\Database\Migrations;
 
 use kintai\Core\Database\Migration;
 
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $this->schema()->dropIfExists('audit_log');

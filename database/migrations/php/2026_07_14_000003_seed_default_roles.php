@@ -16,7 +16,7 @@ use kintai\Core\Auth\PermissionCatalog;
  * exister aussi bien sur une install fraîche que sur une instance existante
  * mise à jour via scripts/db-migrate.php.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function isSeed(): bool
     {
         return true;

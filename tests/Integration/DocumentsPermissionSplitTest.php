@@ -41,7 +41,7 @@ final class DocumentsPermissionSplitTest extends TestCase
     private function reRunSplitMigration(Capsule $capsule): void
     {
         $file = dirname(__DIR__, 2) . '/database/migrations/php/2026_09_09_000001_split_documents_into_hiring_and_resignation_reports.php';
-        $loader = new class($capsule) {
+        $loader = new class ($capsule) {
             public Capsule $capsule;
             public function __construct(Capsule $capsule) { $this->capsule = $capsule; }
             public function load(string $file): Migration

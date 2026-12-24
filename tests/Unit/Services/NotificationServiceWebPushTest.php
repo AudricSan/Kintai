@@ -93,7 +93,7 @@ final class NotificationServiceWebPushTest extends TestCase
         $keys->ensure();
 
         $lookups = &$this->lookups;
-        $subscriptions = new class($lookups) implements WebPushSubscriptionRepositoryInterface {
+        $subscriptions = new class ($lookups) implements WebPushSubscriptionRepositoryInterface {
             public function __construct(private array &$lookups) {}
 
             public function findByUser(int $userId): array { return []; }

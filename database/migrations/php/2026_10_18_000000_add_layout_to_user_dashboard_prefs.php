@@ -12,7 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
  * user_dashboard_prefs.layout (voir kintai\Core\Extension\DashboardLayout). Une installation neuve a déjà la colonne
  * (migration de création de la table) ; celle-ci l'ajoute aux instances existantes.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('user_dashboard_prefs', 'layout')) {

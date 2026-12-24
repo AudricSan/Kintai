@@ -44,8 +44,7 @@ final readonly class BundleRegistryEntry
         public array $commits = [],
         public ?array $setupQuestion = null,
         public array $requires = [],
-    ) {
-    }
+    ) {}
 
     /** Commit épinglé pour cette version, ou null si le registry n'en épingle pas. */
     public function commitFor(string $version): ?string

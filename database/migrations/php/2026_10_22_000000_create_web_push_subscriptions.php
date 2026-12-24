@@ -18,7 +18,7 @@ use kintai\Core\Services\VapidKeyStore;
  * - La paire de clés VAPID de l'instance est créée ici (installation neuve comme instance existante). Si openssl ne
  *   sait pas la créer, la migration réussit quand même : le web push est alors indiqué indisponible.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasTable('web_push_subscriptions')) {
