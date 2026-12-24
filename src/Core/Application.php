@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace kintai\Core;
 
+use Illuminate\Database\Capsule\Manager as Capsule;
+use kintai\Core\Database\ReadMemo;
 use kintai\Core\Exceptions\ForbiddenException;
 use kintai\Core\Exceptions\HttpException;
 use kintai\Core\Exceptions\MethodNotAllowedException;
@@ -151,6 +153,7 @@ final class Application
     {
         $request = new Request();
         $this->container->instance(Request::class, $request);
+        ReadMemo::start($this->container->make(Capsule::class)->getConnection());
         $startedAt = microtime(true);
 
         try {
@@ -161,6 +164,7 @@ final class Application
 
         $this->logAccess($request, $response, $startedAt);
 
+        ReadMemo::stop();
         $response->send();
     }
 

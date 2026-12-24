@@ -65,6 +65,23 @@ final class EmployeeStatsServiceTest extends TestCase
         ], $overrides);
     }
 
+    public function testManyEmployeesGetTheSameStatsAsOneByOne(): void
+    {
+        $rows = [
+            1 => [$this->shift(['user_id' => 1]), $this->shift(['user_id' => 1, 'shift_date' => date('Y-m') . '-06'])],
+            2 => [$this->shift(['user_id' => 2, 'pause_minutes' => 0])],
+        ];
+        $this->shifts->method('findByUser')->willReturnCallback(static fn(int $id): array => $rows[$id] ?? []);
+        $this->shifts->method('findBetween')->willReturn(array_merge(...$rows));
+
+        $many = $this->service->calculateMany([2, 1, 3]);
+
+        $this->assertSame([2, 1, 3], array_keys($many));
+        foreach ($many as $id => $stats) {
+            $this->assertSame($this->service->calculate($id), $stats);
+        }
+    }
+
     public function testExcludesDeletedShifts(): void
     {
         $this->shifts->method('findByUser')->willReturn([

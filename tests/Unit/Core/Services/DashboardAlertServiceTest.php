@@ -26,7 +26,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class DashboardAlertServiceTest extends TestCase
 {
-    /** @var array<string, array> date (Y-m-d) => shifts renvoyés par findAllByDate() pour cette date */
+    /** @var array<string, array> date (Y-m-d) => shifts de cette date, renvoyés par findBetween() */
     private array $shiftsByDate = [];
 
     /** @var array<int, array> store_id => membres (store_user) */
@@ -56,8 +56,12 @@ final class DashboardAlertServiceTest extends TestCase
     private function service(): DashboardAlertService
     {
         $shifts = $this->createStub(ShiftRepositoryInterface::class);
-        $shifts->method('findAllByDate')->willReturnCallback(
-            fn(string $date) => $this->shiftsByDate[$date] ?? []
+        $shifts->method('findBetween')->willReturnCallback(
+            fn(?array $storeIds, string $from, string $to): array => array_merge(...array_values(array_filter(
+                $this->shiftsByDate,
+                static fn(string $date): bool => $date >= $from && $date <= $to,
+                ARRAY_FILTER_USE_KEY
+            )))
         );
 
         $users = $this->createStub(UserRepositoryInterface::class);

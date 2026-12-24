@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Services;
 
+use kintai\Core\Database\ReadMemo;
 use Illuminate\Database\Capsule\Manager as Capsule;
 
 final class BackupService
@@ -104,6 +105,8 @@ final class BackupService
      */
     public function restore(string $filename): bool
     {
+        // La restauration écrit directement sur le PDO : rien de lu avant ne doit resservir.
+        ReadMemo::stop();
         $filepath = $this->getPath($filename);
         if (!file_exists($filepath)) {
             throw new \RuntimeException("Le fichier de backup '$filename' n'existe pas.");

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\Role as EloquentRole;
 use kintai\Domain\Eloquent\RolePermission;
 use kintai\Domain\Eloquent\RoleAssignment;
@@ -19,8 +20,13 @@ final class DatabaseRoleRepository implements RoleRepositoryInterface
 
     public function findById(int $id): ?array
     {
-        $role = EloquentRole::find($id);
-        return $role ? $role->toArray() : null;
+        return ReadMemo::grouped(
+            'roles.id',
+            $id,
+            static fn(): ?array => EloquentRole::find($id)?->toArray(),
+            static fn(): array => array_column(EloquentRole::all()->toArray(), null, 'id'),
+            null
+        );
     }
 
     public function findBySlug(string $slug): ?array
@@ -56,17 +62,17 @@ final class DatabaseRoleRepository implements RoleRepositoryInterface
 
     public function getPermissions(int $roleId): array
     {
-        return RolePermission::where('role_id', $roleId)
+        return ReadMemo::remember("role_permissions.$roleId", static fn(): array => RolePermission::where('role_id', $roleId)
             ->pluck('permission_key')
-            ->toArray();
+            ->toArray());
     }
 
     public function getGlobalPermissionKeys(int $roleId): array
     {
-        return RolePermission::where('role_id', $roleId)
+        return ReadMemo::remember("role_permissions.global.$roleId", static fn(): array => RolePermission::where('role_id', $roleId)
             ->where('scope', 'global')
             ->pluck('permission_key')
-            ->toArray();
+            ->toArray());
     }
 
     public function savePermissions(int $roleId, array $permissionKeys, array $globalScopeKeys = []): void

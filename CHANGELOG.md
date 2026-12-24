@@ -24,6 +24,7 @@ All notable changes to Kintai are documented here.
 - Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
 
 ### Changed
+- Performance: pages run far fewer database queries. On a database of 98 users and 6,865 shifts, the staff list goes from 594 to 40, the home page from 462 to 89, and the calendar from 254 to 31. A row already read is reused during the web request (`ReadMemo`), and any write clears that memory. The calendar and the staff list read only the shifts of the month.
 - Shifts: moving a shift by drag and drop, quick creation in the timeline, and the API (create, update, delete) now **notify the employee**, as the form already did. The Excel import stays silent.
 - Shifts: assigning a shift to someone who is not a member of the store now asks for confirmation (form and timeline). Existing shifts in that situation can still be edited.
 - API: creating or updating a shift now follows the same rules as the planning. An approved leave is refused (`409`); an employee outside the store (`not_store_member`) or unavailable that day (`availability_conflict`) also answers `409`, and `force_availability: true` confirms.

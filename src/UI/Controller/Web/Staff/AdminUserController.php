@@ -131,9 +131,8 @@ final class AdminUserController
         );
 
         $userStats = [];
-        foreach ($users as $u) {
-            $uid = (int) $u['id'];
-            $stats = $employeeStatsService->calculate($uid);
+        $userIds   = array_map(static fn(array $u): int => (int) $u['id'], $users);
+        foreach ($employeeStatsService->calculateMany($userIds) as $uid => $stats) {
             $userStats[$uid] = [
                 'hours_month'   => $stats['hours_month'],
                 'hours_week'    => $stats['hours_week'],
