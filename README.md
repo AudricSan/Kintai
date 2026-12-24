@@ -76,7 +76,7 @@ Typical flow: shifts created or imported → conflicts checked → employees not
 
 ### Requirements
 
-- PHP 8.3+, Composer 2.x
+- PHP 8.3+, Composer 2.x. Leave the OPcache JIT disabled (the PHP default): with PHP 8.3 it can crash the server.
 - `pdo_sqlite` or `pdo_mysql`, `mbstring`, `gd`, `intl`
 
 ### Local install

@@ -76,7 +76,7 @@ Flux typique : shifts créés ou importés → conflits vérifiés → employés
 
 ### Prérequis
 
-- PHP 8.3+, Composer 2.x
+- PHP 8.3+, Composer 2.x. Laissez le JIT d'OPcache désactivé (réglage par défaut de PHP) : avec PHP 8.3, il peut faire planter le serveur.
 - `pdo_sqlite` ou `pdo_mysql`, `mbstring`, `gd`, `intl`
 
 ### Installation locale
