@@ -315,8 +315,7 @@ final class NotificationControllerTest extends TestCase
     /** « /\site » est lu par les navigateurs comme « //site » : une autre origine. */
     public function testOpenIgnoresBackslashAndControlCharacterLinks(): void
     {
-        foreach (['/\evil.example.com', '/ok\evil', "/ok
-x", 'https://evil.example.com'] as $bad) {
+        foreach (['/\evil.example.com', '/ok\evil', "/ok\r\nx", 'https://evil.example.com'] as $bad) {
             $this->notifications = $this->createMock(NotificationRepositoryInterface::class);
             $this->notifications->method('findById')->with(10)->willReturn(['id' => 10, 'user_id' => 5, 'link' => $bad]);
             $this->notifications->method('markRead');
