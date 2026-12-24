@@ -10,6 +10,7 @@ All notable changes to Kintai are documented here.
 - Dashboard: the **collapse button** on widgets is removed (button, styles, script, translations and the `data-widget-collapsed` attribute). Widgets previously collapsed now display normally; the `collapsed` key of saved layouts is kept but ignored.
 
 ### CI
+- Dependencies updated within the existing constraints, so that `composer audit` reports nothing: guzzle 8.8.1, carbon 3.16.1, fpdi 2.6.12, phpdotenv 5.8.1, pki-framework 1.6.5, and the packages they require.
 - New `lint` job on every pull request: PHP and JavaScript syntax of the whole repository, JSON files (languages, `composer.json`, contract snapshot), `composer validate` and `composer audit`, and static analysis with PHPStan (level 0, `phpstan.neon`). The `crawl-smoke` job is removed: `crawl-bundles-smoke` runs the same crawl with the bundles installed.
 
 ### Added
