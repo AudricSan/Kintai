@@ -1,0 +1,22 @@
+.coffee-fund-totals,
+.coffee-fund-list {
+    display: grid;
+    gap: 1rem;
+    list-style: none;
+    margin: 1rem 0;
+    padding: 0;
+}
+
+.coffee-fund-totals {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.coffee-fund-total,
+.coffee-fund-row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: space-between;
+    padding: 1rem;
+}

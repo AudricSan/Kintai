@@ -2,7 +2,7 @@
     "slug": "{{slug}}",
     "name": "{{Label}}",
     "version": "0.1.0",
-    "description": "{{Label}} — à décrire.",
+    "description": "{{Label}} — to be described.",
     "author": { "name": "{{author}}", "url": "https://github.com/{{author}}" },
     "kintai_contract": "^{{contract}}",
     "kintai_core": { "min": "0.3.6", "max": "999.999.999" },

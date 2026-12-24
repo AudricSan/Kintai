@@ -77,6 +77,23 @@ final class BundleMigrationRunner
         $this->capsule->table('bundle_migrations')->where('bundle_slug', $bundleSlug)->delete();
     }
 
+    /**
+     * Annule les migrations d'un bundle (down(), de la dernière à la première) et leur suivi : les données du bundle
+     * sont perdues. Réservé au développement (scripts/dev-bundle.php --fresh).
+     */
+    public function rollbackAll(string $bundleSlug, string $migrationsPath): void
+    {
+        SqliteForeignKeys::without($this->capsule->getConnection(), function () use ($migrationsPath): void {
+            foreach (array_reverse($this->migrationFiles($migrationsPath)) as $file) {
+                $migration = require $file;
+                if ($migration instanceof Migration) {
+                    $migration->down();
+                }
+            }
+        });
+        $this->forgetBundle($bundleSlug);
+    }
+
     /** @return string[] */
     private function migrationFiles(string $migrationsPath): array
     {

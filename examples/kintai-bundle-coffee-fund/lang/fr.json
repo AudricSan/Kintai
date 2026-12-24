@@ -1,0 +1,18 @@
+{
+    "bundle_coffee_fund": "Cagnotte café",
+    "bundle_coffee_fund_desc": "Qui a mis de l’argent dans la cagnotte, et combien il reste par magasin.",
+    "coffee_fund": "Cagnotte café",
+    "coffee_fund_add": "Ajouter à la cagnotte",
+    "coffee_fund_added": "Contribution ajoutée.",
+    "coffee_fund_amount": "Montant",
+    "coffee_fund_delete": "Supprimer",
+    "coffee_fund_delete_confirm": "Supprimer cette contribution ?",
+    "coffee_fund_deleted": "Contribution supprimée.",
+    "coffee_fund_empty": "Aucune contribution pour le moment.",
+    "coffee_fund_invalid": "Choisissez un magasin et saisissez un montant supérieur à zéro.",
+    "coffee_fund_not_found": "Cette contribution n’existe plus.",
+    "coffee_fund_note": "Note",
+    "coffee_fund_store": "Magasin",
+    "coffee_fund_title": "Cagnotte café",
+    "perm_category_coffee_fund": "Cagnotte café"
+}

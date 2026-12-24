@@ -71,7 +71,7 @@ final class HelpersBundleAssetTest extends TestCase
         $url = bundle_asset('notebook', 'css/notebook.css');
         $this->assertNotNull($url);
         $this->assertStringContainsString('/bundle-assets/notebook/css/notebook.css', $url);
-        $this->assertStringContainsString('v=1.2.3', $url);
+        $this->assertStringContainsString('v=1.2.3-', $url);
 
         $this->assertSame('/fake/notebook/public/css/notebook.css', bundle_asset_path('notebook', 'css/notebook.css'));
     }
