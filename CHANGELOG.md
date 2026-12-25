@@ -6,9 +6,6 @@ All notable changes to Kintai are documented here.
 
 ## [Unreleased]
 
-### Removed
-- Dashboard: the **collapse button** on widgets is removed (button, styles, script, translations and the `data-widget-collapsed` attribute). Widgets previously collapsed now display normally; the `collapsed` key of saved layouts is kept but ignored.
-
 ### CI
 - The CI turns off the OPcache JIT, which its PHP installer enables although PHP leaves it off by default: with PHP 8.3 it crashed the test server in about 1 crawl out of 25. The crawl now lists the page that really failed instead of stopping at `/login`. The README asks to leave the JIT off.
 - The PHP code now has a formatter, PHP-CS-Fixer (PER-CS): `composer format` fixes, `composer format:check` checks, and the `lint` job refuses unformatted code. The whole code base (views excepted) is reformatted, with no change in behavior.
@@ -20,9 +17,6 @@ All notable changes to Kintai are documented here.
 - Bundles: `php scripts/dev-bundle.php <folder> [--watch] [--fresh]` installs a bundle under development into the local instance, through the real installer (manifest check, migrations, permissions). `--watch` reinstalls it on every change, `--fresh` recreates its tables.
 - Bundles: `examples/kintai-bundle-coffee-fund`, a complete example bundle (migration, repository, protected pages, API endpoint, tests). The Core test suite runs it, so it always matches the current code.
 - Bundles: the generated contract test now reports every route that is not really protected (`tests/Support/RouteProtectionChecker.php`).
-- Profile › Notifications: each user can **turn off the notification pop-ups** (toasts shown at app launch and as notifications arrive). The bell keeps receiving every notification; only the pop-ups disappear. Stored per user in `users.notif_toasts` (on by default, new migration).
-- Licensing: `LICENSE_BYPASS=true` in `.env` lifts the free-plan limits (stores, employees, active bundles) without a license key or any network call, for development and demos. Off by default.
-- Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
 
 ### Changed
 - Admin controllers: `AdminShiftController` (1,180 lines) and `AdminUserController` (1,007 lines) are split by page: planning views and conflicts on one side, creation, exports and hourly rates on the other. The overlap rule and the visible-staff list, each written several times, now live in `ShiftOverlaps` and `EmployeeDirectory`. URLs, route names, permissions and pages are unchanged.
@@ -48,6 +42,23 @@ All notable changes to Kintai are documented here.
 - Bundles: reinstalling a version whose migration fails no longer deletes the version in place; a folder that cannot be replaced is reported instead of being ignored.
 - Bundles: `bundle_asset()` URLs also change when the file changes, so an edited stylesheet is no longer served from the browser cache for the same version.
 - Scheduling — the manager calendar (`/admin/shifts/calendar`) now applies the same store scope as the list and the timeline to its employee and store filters: an employee or a store outside the managed ones is ignored, and an employee shared between stores only shows the shifts of the managed ones.
+
+## [0.3.5 – 0.3.16] - 2026-12-09
+
+_Archive: everything published by the alpha releases v0.3.5 to v0.3.16, previously accumulated under `[Unreleased]`. New entries go back under `[Unreleased]`._
+
+### Removed
+- Dashboard: the **collapse button** on widgets is removed (button, styles, script, translations and the `data-widget-collapsed` attribute). Widgets previously collapsed now display normally; the `collapsed` key of saved layouts is kept but ignored.
+
+### CI
+- New `lint` job on every pull request: PHP and JavaScript syntax of the whole repository, JSON files (languages, `composer.json`, contract snapshot), `composer validate` and `composer audit`, and static analysis with PHPStan (level 0, `phpstan.neon`). The `crawl-smoke` job is removed: `crawl-bundles-smoke` runs the same crawl with the bundles installed.
+
+### Added
+- Profile › Notifications: each user can **turn off the notification pop-ups** (toasts shown at app launch and as notifications arrive). The bell keeps receiving every notification; only the pop-ups disappear. Stored per user in `users.notif_toasts` (on by default, new migration).
+- Licensing: `LICENSE_BYPASS=true` in `.env` lifts the free-plan limits (stores, employees, active bundles) without a license key or any network call, for development and demos. Off by default.
+- Owner settings: **instance timezone** (`/admin/owner-settings`). The Owner picks the timezone of every time in the application (planning, time clock, reminders, calendar sync, iCal feeds); it is saved in the environment file as `APP_TIMEZONE`, like the instance language. The timezone entered on a store is not used by the application.
+
+### Fixed
 - Dependencies: `composer.lock` updated (`web-token/jwt-library` 4.3.1, `spomky-labs/pki-framework`) to clear the security advisories reported by `composer audit`, which made the `lint` job fail.
 - Official bundles: `hiring-report` and `resignation-report` are removed from the official list, the default features and the setup questions — their repositories no longer exist, which made the `crawl-bundles-smoke` and `crawl-forms-smoke` jobs fail on the clone.
 - Dashboard: the **"Shifts of the day" widget** no longer empties itself on automatic refresh when several stores are shown; the store tab the user picked is kept.
