@@ -1855,6 +1855,7 @@
     "backup_flash_error_commit_mismatch": "更新を拒否しました：アーカイブがリリースタグのコミットと一致しません。",
     "bundle_failed": "エラー",
     "bundle_failed_not_loaded": "このバンドルはエラーが発生したため、読み込まれていません：:error",
+    "bundle_quarantined": "バージョン :version の読み込み中に PHP の致命的エラーが発生したため、隔離されています：:error。別のバージョンをインストールすると再び読み込まれます。",
     "error_route_permission_not_enforced": "このページは正しく保護されていません。宣言された権限が確認されないためです。バンドルの開発者に連絡してください。",
     "bundle_incompatible": "非対応",
     "bundle_incompatible_not_loaded": "このバンドルは読み込まれていません：:reason マーケットから対応バージョンをインストールしてください。",
