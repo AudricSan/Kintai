@@ -92,6 +92,8 @@ final class Application
             $this->container->make(LanguageRepositoryInterface::class),
         ));
 
+        // Avant les providers : BundleServiceProvider charge déjà les bundles installés (voir BundleQuarantine).
+        BundleQuarantine::registerShutdownHandler();
         $this->registerProviders();
     }
 
