@@ -282,6 +282,7 @@ final class AppServiceProvider extends ServiceProvider
         $this->container->singleton(CronRunner::class, function (Container $c) {
             $runner = new CronRunner($c->make(CronTokenRepositoryInterface::class));
             $runner->register($c->make(BackupJob::class));
+            $runner->register($c->make(\kintai\Core\Cron\BackupDownloadJob::class));
             $runner->register($c->make(LogPurgeJob::class));
             $runner->register($c->make(NotificationPurgeJob::class));
             $runner->register($c->make(CalendarSyncJob::class));

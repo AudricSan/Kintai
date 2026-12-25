@@ -13,6 +13,8 @@ final class Response
     /** @var array<string, string> */
     private array $headers = [];
 
+    private ?\Closure $afterSend = null;
+
     public static function html(string $body, int $status = 200): self
     {
         $r = new self();
@@ -166,6 +168,13 @@ final class Response
         return $this;
     }
 
+    /** Appelé à la fin de send(), seulement si la réponse est partie en entier (fichier lu jusqu'au bout, client resté connecté). */
+    public function afterSend(\Closure $callback): self
+    {
+        $this->afterSend = $callback;
+        return $this;
+    }
+
     public function withStatus(int $status): self
     {
         $this->status = $status;
@@ -196,10 +205,29 @@ final class Response
             header("{$name}: {$value}");
         }
 
+        $complete = true;
         if ($this->filePath !== null) {
-            readfile($this->filePath);
+            // Par blocs : readfile() a épuisé memory_limit sur une sauvegarde de plusieurs centaines de Mo (Windows).
+            $complete = false;
+            $handle = fopen($this->filePath, 'rb');
+            if ($handle !== false) {
+                while (!feof($handle)) {
+                    $chunk = fread($handle, 1024 * 1024);
+                    if ($chunk === false) {
+                        break;
+                    }
+                    echo $chunk;
+                    flush();
+                }
+                $complete = feof($handle) && connection_aborted() === 0;
+                fclose($handle);
+            }
         } else {
             echo $this->body;
+        }
+
+        if ($complete && $this->afterSend !== null) {
+            ($this->afterSend)();
         }
     }
 }

@@ -29,6 +29,7 @@ final class SystemAlertDetectors implements SystemAlertSourceInterface
             'bundle_update_available' => fn() => $this->bundleUpdates(),
             'backup_failed'           => fn() => $this->backupFailed(),
             'backup_stale'            => fn() => $this->backupStale(),
+            'backup_offsite_stale'    => fn() => $this->backupOffsiteStale(),
             'channel_broken'          => fn() => $this->brokenChannels(),
             'license_quota'           => fn() => $this->licenseQuota(),
         ];
@@ -110,6 +111,20 @@ final class SystemAlertDetectors implements SystemAlertSourceInterface
             return null;
         }
         return ['key' => $latest ?? 'none', 'link' => '/admin/backup', 'params' => ['days' => SystemNotificationService::BACKUP_STALE_DAYS]];
+    }
+
+    /** Copie hors serveur (récupération externe) trop ancienne. Opt-in : muet tant que rien n'a jamais été récupéré. */
+    private function backupOffsiteStale(): ?array
+    {
+        $fetchedAt = $this->settings->get(SystemNotificationService::BACKUP_FETCHED_KEY, '');
+        if ($fetchedAt === '') {
+            return null;
+        }
+        $limit = date('Y-m-d H:i:s', strtotime('-' . SystemNotificationService::BACKUP_STALE_DAYS . ' days'));
+        if ($fetchedAt >= $limit) {
+            return null;
+        }
+        return ['key' => $fetchedAt, 'link' => '/admin/backup', 'params' => ['days' => SystemNotificationService::BACKUP_STALE_DAYS]];
     }
 
     /** Canal partiellement configuré : clés VAPID/extensions manquantes, FCM activé sans projet ni identifiants, e-mail sans URL publique. */

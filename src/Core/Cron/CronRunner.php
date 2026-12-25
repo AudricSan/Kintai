@@ -15,8 +15,13 @@ use kintai\Core\Services\Log;
 final class CronRunner
 {
     /** Tâches du Core : un bundle ne peut pas les remplacer. */
-    public const CORE_JOBS = ['backup', 'log-purge', 'license-check', 'notification-purge', 'system-notifications', 'calendar-sync'];
+    public const CORE_JOBS = ['backup', 'log-purge', 'license-check', 'notification-purge', 'system-notifications', 'calendar-sync', 'backup-download'];
 
+    /**
+     * Tâches qui exigent un jeton créé pour elles seules : un jeton « toutes tâches » (souvent confié à un planificateur
+     * externe) ne doit pas pouvoir télécharger toutes les données.
+     */
+    public const TOKEN_BOUND_JOBS = ['backup-download'];
 
     /** @var array<string, CronJobInterface> */
     private array $jobs = [];
@@ -74,6 +79,11 @@ final class CronRunner
             throw new NotFoundException(__('error_cron_unknown_job', ['job' => $jobName]));
         }
 
+        // Jeton qui ouvre toutes les données : jamais dans l'URL, qui finit dans les journaux d'accès de l'hébergeur.
+        if (in_array($jobName, self::TOKEN_BOUND_JOBS, true) && $request->query('token', '') !== '') {
+            throw new ForbiddenException(__('error_cron_token_header_required'));
+        }
+
         $rawToken = $this->extractToken($request);
         if ($rawToken === null) {
             throw new ForbiddenException(__('error_cron_token_missing'));
@@ -93,6 +103,10 @@ final class CronRunner
             throw new ForbiddenException(__('error_cron_token_not_allowed'));
         }
 
+        if (in_array($jobName, self::TOKEN_BOUND_JOBS, true) && ($record['job_name'] ?? '') !== $jobName) {
+            throw new ForbiddenException(__('error_cron_token_job_required', ['job' => $jobName]));
+        }
+
         $this->cronTokens->touchLastUsed((int) $record['id']);
 
         // Une tâche peut durer : elle relit la base, comme en ligne de commande.
@@ -110,6 +124,10 @@ final class CronRunner
         $job = $this->jobs[$jobName] ?? null;
         if ($job === null) {
             throw new NotFoundException(__('error_cron_unknown_job', ['job' => $jobName]));
+        }
+        // Ces tâches servent des données à un client HTTP authentifié par jeton : aucun sens en ligne de commande.
+        if (in_array($jobName, self::TOKEN_BOUND_JOBS, true)) {
+            throw new ForbiddenException(__('error_cron_http_only'));
         }
         return $job->run($request);
     }
