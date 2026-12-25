@@ -10,6 +10,7 @@ use kintai\UI\Components\Table;
  * @var array{type: 'success'|'danger', text: string}|null $flash
  * @var string                                        $backup_auto_enabled
  * @var int                                           $backup_max_keep
+ * @var string                                        $backup_last_fetched_at Date de la dernière copie hors serveur, vide si jamais
  */
 
 $action = route_url('admin.backup');
@@ -42,6 +43,17 @@ ob_start();
         min="0" max="365"
         value="<?= (int) $backup_max_keep ?>">
     <p class="form-hint"><?= __('backup_max_keep_hint') ?></p>
+</div>
+<div class="form-group">
+    <label class="form-label"><?= __('backup_offsite_label') ?></label>
+    <p><?= $backup_last_fetched_at !== '' ? htmlspecialchars($backup_last_fetched_at) : __('backup_offsite_never') ?></p>
+    <p class="form-hint">
+        <?= __('backup_offsite_hint', [
+            'command' => '<code>php scripts/create-cron-token.php --user-id=1 --job=backup-download</code>',
+            'script'  => '<code>scripts/fetch-backup.ps1</code>',
+        ]) ?>
+        <a href="<?= route_url('docs.index') ?>"><?= __('backup_offsite_doc') ?></a>
+    </p>
 </div>
 <div class="form-actions">
     <?= Button::make(__('save'))->primary()->submit()->render() ?>

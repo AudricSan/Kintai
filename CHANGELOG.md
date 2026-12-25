@@ -17,6 +17,7 @@ All notable changes to Kintai are documented here.
 - Bundles: `php scripts/dev-bundle.php <folder> [--watch] [--fresh]` installs a bundle under development into the local instance, through the real installer (manifest check, migrations, permissions). `--watch` reinstalls it on every change, `--fresh` recreates its tables.
 - Bundles: `examples/kintai-bundle-coffee-fund`, a complete example bundle (migration, repository, protected pages, API endpoint, tests). The Core test suite runs it, so it always matches the current code.
 - Bundles: the generated contract test now reports every route that is not really protected (`tests/Support/RouteProtectionChecker.php`).
+- Backups: off-server copy by retrieval. The new `backup-download` task serves the latest `backup_*.zip` over HTTP (ETag, `304` when nothing is new), and `scripts/fetch-backup.ps1` (Windows PowerShell 5.1 and 7) downloads it daily to a PC, checks it and keeps the newest copies. The task only accepts a token created for it (`php scripts/create-cron-token.php --user-id=1 --job=backup-download`): an "all tasks" token is refused, and the token is accepted only in the `Authorization: Bearer` header, never in the URL. The Backups page shows the date of the last off-server copy (recorded only once a download has gone through in full), and the Owners are notified when it is more than two days old (only once a first copy has been made).
 
 ### Changed
 - Admin controllers: `AdminShiftController` (1,180 lines) and `AdminUserController` (1,007 lines) are split by page: planning views and conflicts on one side, creation, exports and hourly rates on the other. The overlap rule and the visible-staff list, each written several times, now live in `ShiftOverlaps` and `EmployeeDirectory`. URLs, route names, permissions and pages are unchanged.
@@ -43,6 +44,7 @@ All notable changes to Kintai are documented here.
 - Bundles: reinstalling a version whose migration fails no longer deletes the version in place; a folder that cannot be replaced is reported instead of being ignored.
 - Bundles: `bundle_asset()` URLs also change when the file changes, so an edited stylesheet is no longer served from the browser cache for the same version.
 - Scheduling — the manager calendar (`/admin/shifts/calendar`) now applies the same store scope as the list and the timeline to its employee and store filters: an employee or a store outside the managed ones is ignored, and an employee shared between stores only shows the shifts of the managed ones.
+- Backups: downloading a backup of several hundred MB no longer fails with a memory error; files are now sent in blocks instead of with `readfile()`.
 
 ## [0.3.5 – 0.3.16] - 2026-12-09
 

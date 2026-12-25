@@ -17,6 +17,7 @@ Toutes les évolutions notables de Kintai sont documentées ici.
 - Bundles : `php scripts/dev-bundle.php <dossier> [--watch] [--fresh]` installe un bundle en cours de développement dans l'instance locale, par le vrai installateur (contrôle du manifeste, migrations, permissions). `--watch` le réinstalle à chaque modification, `--fresh` recrée ses tables.
 - Bundles : `examples/kintai-bundle-coffee-fund`, un bundle d'exemple complet (migration, dépôt, pages protégées, point d'accès d'API, tests). La suite de tests du Core l'exécute, il correspond donc toujours au code actuel.
 - Bundles : le test de contrat généré signale désormais toute route qui n'est pas réellement protégée (`tests/Support/RouteProtectionChecker.php`).
+- Sauvegardes : copie hors serveur par récupération. La nouvelle tâche `backup-download` sert la dernière `backup_*.zip` en HTTP (ETag, `304` s'il n'y a rien de neuf), et `scripts/fetch-backup.ps1` (Windows PowerShell 5.1 et 7) la télécharge chaque jour sur un PC, la vérifie et garde les copies les plus récentes. La tâche n'accepte qu'un jeton créé pour elle (`php scripts/create-cron-token.php --user-id=1 --job=backup-download`) : un jeton « toutes tâches » est refusé, et le jeton n'est accepté que dans l'en-tête `Authorization: Bearer`, jamais dans l'URL. La page Sauvegardes affiche la date de la dernière copie hors serveur (enregistrée seulement quand un téléchargement est allé jusqu'au bout), et les Owners sont notifiés quand elle date de plus de deux jours (seulement après une première copie).
 
 ### Modifié
 - Contrôleurs d'administration : `AdminShiftController` (1 180 lignes) et `AdminUserController` (1 007 lignes) sont découpés par page : vues du planning et conflits d'un côté, création, exports et taux horaires de l'autre. La règle de chevauchement et la liste du personnel visible, écrites chacune plusieurs fois, vivent maintenant dans `ShiftOverlaps` et `EmployeeDirectory`. Les URL, les noms de routes, les permissions et les pages sont inchangés.
@@ -43,6 +44,7 @@ Toutes les évolutions notables de Kintai sont documentées ici.
 - Bundles : réinstaller une version dont la migration échoue ne supprime plus la version en place ; un dossier qui ne peut pas être remplacé est signalé au lieu d'être ignoré.
 - Bundles : les URL de `bundle_asset()` changent aussi quand le fichier change, si bien qu'une feuille de style modifiée n'est plus servie depuis le cache du navigateur pour la même version.
 - Planning — le calendrier gestionnaire (`/admin/shifts/calendar`) applique maintenant à ses filtres d'employé et de magasin le même périmètre de magasins que la liste et la frise : un employé ou un magasin hors de ceux gérés est ignoré, et un employé partagé entre plusieurs magasins n'affiche que les shifts de ceux qui sont gérés.
+- Sauvegardes : le téléchargement d'une sauvegarde de plusieurs centaines de Mo n'échoue plus sur une erreur de mémoire ; les fichiers sont envoyés par blocs au lieu de `readfile()`.
 
 ## [0.3.5 – 0.3.16] - 2026-12-09
 
