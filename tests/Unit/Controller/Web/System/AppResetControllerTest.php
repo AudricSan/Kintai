@@ -16,6 +16,7 @@ use kintai\Core\Repositories\UserRepositoryInterface;
 use kintai\Core\Request;
 use kintai\Core\Services\AppResetService;
 use kintai\Core\Services\BackupService;
+use kintai\Core\Services\DataMaintenanceLock;
 use kintai\UI\Controller\Web\System\AppResetController;
 use kintai\UI\ViewRenderer;
 use PHPUnit\Framework\TestCase;
@@ -78,7 +79,7 @@ final class AppResetControllerTest extends TestCase
         $this->ensureViewFile(sys_get_temp_dir(), 'system.reset-confirm');
         $this->ensureViewFile(sys_get_temp_dir(), 'layout.app');
 
-        $this->controller = new AppResetController($view, $this->backup, $this->reset, $this->auth);
+        $this->controller = new AppResetController($view, $this->backup, $this->reset, $this->auth, new DataMaintenanceLock());
     }
 
     protected function tearDown(): void
@@ -205,5 +206,66 @@ final class AppResetControllerTest extends TestCase
         $this->assertSame(0, Capsule::table('users')->count(), 'users doit être vidé en mode usine');
         $this->assertArrayNotHasKey('auth_user_id', $_SESSION, 'la session doit être détruite après un reset usine');
         $this->assertFileDoesNotExist($this->tmpDir . '/storage/installed.lock');
+    }
+
+
+    /** @return array<string, array{string}> */
+    public static function resetModes(): array
+    {
+        return ['données' => ['data'], 'usine' => ['factory']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('resetModes')]
+    public function testExecuteHoldsTheMaintenanceLockWhileResettingThenReleasesIt(string $mode): void
+    {
+        $lock = new DataMaintenanceLock();
+        $backup = $this->backup->create('test');
+        $heldDuring = [];
+        // Le vidage interroge la base (liste des tables) : point d'observation « pendant la réinitialisation ».
+        Capsule::connection()->beforeExecuting(function () use ($lock, &$heldDuring): void {
+            $heldDuring[] = $lock->isHeld();
+        });
+        $_POST = ['mode' => $mode, 'backup_filename' => $backup['filename']];
+
+        $this->controller->execute($this->requestAs(true));
+
+        $this->assertNotEmpty($heldDuring);
+        $this->assertNotContains(false, $heldDuring, 'le verrou doit être posé pendant tout le vidage');
+        $this->assertFalse($lock->isHeld(), 'le verrou doit être levé après la réinitialisation');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('resetModes')]
+    public function testExecuteReleasesTheMaintenanceLockWhenTheResetFails(string $mode): void
+    {
+        $backup = $this->backup->create('test');
+        $_POST = ['mode' => $mode, 'backup_filename' => $backup['filename']];
+        // Panne simulée au premier accès à la base pendant le vidage.
+        Capsule::connection()->beforeExecuting(function (): void {
+            throw new \RuntimeException('panne simulée');
+        });
+
+        try {
+            $this->controller->execute($this->requestAs(true));
+            $this->fail('Une exception était attendue');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('panne simulée', $e->getMessage());
+        }
+
+        $this->assertFalse((new DataMaintenanceLock())->isHeld(), "le verrou doit être levé même en cas d'erreur");
+    }
+
+    public function testExecuteRefusesWhenAnotherOperationHoldsTheLock(): void
+    {
+        $backup = $this->backup->create('test');
+        $lock = new DataMaintenanceLock();
+        $lock->acquire('restore');
+        $_POST = ['mode' => 'data', 'backup_filename' => $backup['filename']];
+
+        $response = $this->controller->execute($this->requestAs(true));
+
+        $this->assertStringContainsString('success=error_failed', $this->locationOf($response));
+        $this->assertSame(1, Capsule::table('users')->count(), 'rien ne doit être vidé');
+        $this->assertTrue($lock->isHeld(), "le verrou de l'autre opération ne doit pas être levé");
+        $lock->release();
     }
 }

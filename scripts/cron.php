@@ -25,7 +25,7 @@
  *   (php scripts/create-cron-token.php, ou la page d'administration) :
  *   https://votresite.com/cron/run/<tâche>?token=VOTRE_JETON
  *
- * Code de sortie : 0 si la tâche réussit, 1 sinon (réponse en erreur ou tâche inconnue).
+ * Code de sortie : 0 si la tâche réussit, 1 sinon (réponse en erreur, tâche inconnue ou maintenance en cours).
  */
 
 declare(strict_types=1);
@@ -47,6 +47,13 @@ kintai_load_env_file(BASE_PATH);
 
 if (!file_exists(storage_path('installed.lock'))) {
     fwrite(STDERR, '[Kintai] Application non installée : lancez d\'abord l\'installateur (public/install.php).' . PHP_EOL);
+    exit(1);
+}
+
+// Restauration ou réinitialisation en cours : aucune tâche ne doit toucher à la base ni aux fichiers. Contrôle placé
+// avant le démarrage de l'application, donc sans lecture de la base (en cours de remplacement).
+if ((new \kintai\Core\Services\DataMaintenanceLock())->isHeld()) {
+    fwrite(STDERR, '[Kintai] Maintenance en cours (restauration ou réinitialisation) : tâche non lancée.' . PHP_EOL);
     exit(1);
 }
 
