@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace kintai\Contract;
 
 /**
- * Contrat entre le Core et les bundles (voir docs/creating-a-bundle.md, « Contrat de bundle »).
+ * Contrat entre le Core et les bundles (voir la page « Bundle Contract » du wiki).
  *
  * Tout ce qui vit sous kintai\Contract est la seule surface qu'un bundle, officiel ou tiers, a le droit
  * d'utiliser. Sa version est indépendante de celle du Core et suit le versionnage sémantique :

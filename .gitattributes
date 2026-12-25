@@ -1,0 +1,2 @@
+# Le formateur (composer format) écrit en LF : la copie locale doit l'être aussi, même sous Windows.
+*.php text eol=lf

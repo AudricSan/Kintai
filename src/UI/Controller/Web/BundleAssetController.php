@@ -29,9 +29,7 @@ final class BundleAssetController
         'webp' => 'image/webp',
     ];
 
-    public function __construct(private readonly BundleManager $bundleManager)
-    {
-    }
+    public function __construct(private readonly BundleManager $bundleManager) {}
 
     public function serve(Request $request): Response
     {

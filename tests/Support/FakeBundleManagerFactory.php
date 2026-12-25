@@ -45,8 +45,7 @@ final class FakeBundleManagerFactory
                     private readonly array $declaredAttendance,
                     private readonly array $declaredAbsence,
                     private readonly array $declaredPermissions,
-                ) {
-                }
+                ) {}
 
                 public function permissions(): array
                 {
@@ -78,9 +77,7 @@ final class FakeBundleManagerFactory
                     return $this->slug;
                 }
 
-                public function register(): void
-                {
-                }
+                public function register(): void {}
             };
         }
 

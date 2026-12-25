@@ -22,15 +22,17 @@ use kintai\UI\Controller\Web\PrivacyController;
 use kintai\UI\Controller\Web\PwaController;
 use kintai\UI\Controller\Web\StorageFileController;
 use kintai\UI\Controller\Web\SupportController;
-
 use kintai\UI\Controller\Web\Requests\AdminRequestsController;
+use kintai\UI\Controller\Web\Scheduling\AdminShiftConflictController;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftController;
+use kintai\UI\Controller\Web\Scheduling\AdminShiftPlanningController;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftImportController;
 use kintai\UI\Controller\Web\Scheduling\AdminShiftTypeController;
-
 use kintai\UI\Controller\Web\Staff\AdminStoreController;
 use kintai\UI\Controller\Web\Staff\AdminUserController;
-
+use kintai\UI\Controller\Web\Staff\AdminUserCreateController;
+use kintai\UI\Controller\Web\Staff\AdminUserExportController;
+use kintai\UI\Controller\Web\Staff\AdminUserRateController;
 use kintai\UI\Controller\Web\System\ActivityController;
 use kintai\UI\Controller\Web\System\AdminController;
 use kintai\UI\Controller\Web\System\AdminRoleController;
@@ -66,7 +68,6 @@ use kintai\UI\Controller\Api\V1\UserPrefsController as ApiUserPrefsController;
 use kintai\UI\Controller\Api\V1\PushTokenController as ApiPushTokenController;
 use kintai\UI\Controller\Api\V1\NotificationPreferenceController as ApiNotificationPreferenceController;
 use kintai\UI\Controller\Web\NotificationUnsubscribeController;
-
 
 /** @var \kintai\Core\Router $router */
 
@@ -229,20 +230,20 @@ $router->group('/admin', function ($r) {
 
     // Utilisateurs
     $r->get('/users',                     [AdminUserController::class, 'users'],               name: 'admin.users', permission: 'employees.view');
-    $r->get('/users/export/pdf',          [AdminUserController::class, 'exportUsersPdf'],      name: 'admin.users.export_pdf', permission: 'employees.view');
-    $r->get('/users/export/pdf/download', [AdminUserController::class, 'exportUsersPdfDownload'], name: 'admin.users.export_pdf_download', permission: 'employees.view');
-    $r->get('/users/export/json',         [AdminUserController::class, 'exportUsersJson'],     name: 'admin.users.export_json', permission: 'employees.view');
-    $r->get('/users/create',              [AdminUserController::class, 'createUser'],          name: 'admin.users.create', permission: 'employees.create');
-    $r->post('/users/create',             [AdminUserController::class, 'storeUser'],           name: 'admin.users.store', permission: 'employees.create');
-    $r->post('/users/quick-create',       [AdminUserController::class, 'quickCreateUser'],     name: 'admin.users.quick_create', permission: 'employees.create');
+    $r->get('/users/export/pdf',          [AdminUserExportController::class, 'exportUsersPdf'],      name: 'admin.users.export_pdf', permission: 'employees.view');
+    $r->get('/users/export/pdf/download', [AdminUserExportController::class, 'exportUsersPdfDownload'], name: 'admin.users.export_pdf_download', permission: 'employees.view');
+    $r->get('/users/export/json',         [AdminUserExportController::class, 'exportUsersJson'],     name: 'admin.users.export_json', permission: 'employees.view');
+    $r->get('/users/create',              [AdminUserCreateController::class, 'createUser'],          name: 'admin.users.create', permission: 'employees.create');
+    $r->post('/users/create',             [AdminUserCreateController::class, 'storeUser'],           name: 'admin.users.store', permission: 'employees.create');
+    $r->post('/users/quick-create',       [AdminUserCreateController::class, 'quickCreateUser'],     name: 'admin.users.quick_create', permission: 'employees.create');
     $r->get('/users/check-employee-code', [AdminUserController::class, 'checkEmployeeCode'],   name: 'admin.users.check_employee_code', permission: 'employees.view');
     $r->get('/users/check-email',         [AdminUserController::class, 'checkEmail'],          name: 'admin.users.check_email', permission: 'employees.view');
     $r->get('/users/{id:employee}/edit',           [AdminUserController::class, 'editUser'],            name: 'admin.users.edit', permission: 'employees.view');
     $r->post('/users/{id:employee}/edit',          [AdminUserController::class, 'updateUser'],          name: 'admin.users.update', permission: 'employees.update');
     $r->post('/users/{id:employee}/delete',        [AdminUserController::class, 'deleteUser'],          name: 'admin.users.delete', permission: 'employees.delete');
-    $r->post('/users/{id:employee}/reset-password',[AdminUserController::class, 'resetPassword'],       name: 'admin.users.reset_password', permission: 'employees.update');
-    $r->post('/users/{id:employee}/rates',         [AdminUserController::class, 'setUserRate'],         name: 'admin.users.rates.set', permission: 'employees.update');
-    $r->post('/users/{id:employee}/rates/{rid}/delete', [AdminUserController::class, 'deleteUserRate'], name: 'admin.users.rates.delete', permission: 'employees.update');
+    $r->post('/users/{id:employee}/reset-password', [AdminUserController::class, 'resetPassword'],       name: 'admin.users.reset_password', permission: 'employees.update');
+    $r->post('/users/{id:employee}/rates',         [AdminUserRateController::class, 'setUserRate'],         name: 'admin.users.rates.set', permission: 'employees.update');
+    $r->post('/users/{id:employee}/rates/{rid}/delete', [AdminUserRateController::class, 'deleteUserRate'], name: 'admin.users.rates.delete', permission: 'employees.update');
 
     // Magasins
     $r->get('/stores',                    [AdminStoreController::class, 'stores'],               name: 'admin.stores', permission: 'stores.view');
@@ -280,11 +281,11 @@ $router->group('/admin', function ($r) {
 
     // Shifts
     $r->get('/shifts',              [AdminShiftController::class, 'shifts'],               name: 'admin.shifts', permission: 'shifts.view');
-    $r->get('/shifts/calendar',     [AdminShiftController::class, 'shiftsCalendar'],       name: 'admin.shifts.calendar', permission: 'shifts.view');
-    $r->get('/shifts/timeline',     [AdminShiftController::class, 'shiftsTimeline'],       name: 'admin.shifts.timeline', permission: 'shifts.view');
-    $r->get('/shifts/timeline/print', [AdminShiftController::class, 'shiftsTimelinePrint'], name: 'admin.shifts.timeline.print', permission: 'shifts.view');
-    $r->get('/shifts/conflicts',    [AdminShiftController::class, 'shiftConflicts'],       name: 'admin.shifts.conflicts', permission: 'shifts.view');
-    $r->post('/shifts/conflicts/resolve-newer', [AdminShiftController::class, 'resolveNewerConflict'], name: 'admin.shifts.resolve_newer', permission: 'shifts.update');
+    $r->get('/shifts/calendar',     [AdminShiftPlanningController::class, 'shiftsCalendar'],       name: 'admin.shifts.calendar', permission: 'shifts.view');
+    $r->get('/shifts/timeline',     [AdminShiftPlanningController::class, 'shiftsTimeline'],       name: 'admin.shifts.timeline', permission: 'shifts.view');
+    $r->get('/shifts/timeline/print', [AdminShiftPlanningController::class, 'shiftsTimelinePrint'], name: 'admin.shifts.timeline.print', permission: 'shifts.view');
+    $r->get('/shifts/conflicts',    [AdminShiftConflictController::class, 'shiftConflicts'],       name: 'admin.shifts.conflicts', permission: 'shifts.view');
+    $r->post('/shifts/conflicts/resolve-newer', [AdminShiftConflictController::class, 'resolveNewerConflict'], name: 'admin.shifts.resolve_newer', permission: 'shifts.update');
 
     $r->get('/shifts/import',       [AdminShiftImportController::class, 'importShifts'],         name: 'admin.shifts.import', permission: 'shifts.import');
     $r->post('/shifts/import',      [AdminShiftImportController::class, 'processImport'],        name: 'admin.shifts.import.process', permission: 'shifts.import');

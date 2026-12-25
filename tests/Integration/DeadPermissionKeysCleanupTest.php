@@ -41,7 +41,7 @@ final class DeadPermissionKeysCleanupTest extends TestCase
     private function reRunCleanupMigration(Capsule $capsule): void
     {
         $file = dirname(__DIR__, 2) . '/database/migrations/php/2026_09_09_000002_remove_dead_permission_keys.php';
-        $loader = new class($capsule) {
+        $loader = new class ($capsule) {
             public Capsule $capsule;
             public function __construct(Capsule $capsule) { $this->capsule = $capsule; }
             public function load(string $file): Migration

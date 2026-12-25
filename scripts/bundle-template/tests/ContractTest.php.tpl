@@ -7,15 +7,11 @@ namespace kintai\Tests\Bundles\{{Studly}};
 use kintai\Bundles\Installed\{{Studly}}\{{Studly}}Bundle;
 use kintai\Core\BundleContract\BundleManifest;
 use kintai\Tests\Support\ContractUsageScanner;
+use kintai\Tests\Support\RouteProtectionChecker;
 use kintai\Tests\Support\TranslationContractChecker;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Les trois contrôles que la CI impose à tout bundle (officiel ou tiers), dès la V1 :
- *  1. bundle.json respecte le schéma ;
- *  2. le code n'utilise du Core que le contrat (classes kintai\Contract\… et fonctions déclarées) ;
- *  3. les traductions respectent le contrat (préfixe, parité fr/en/ja, collisions, clés connues).
- */
+/** The rules every bundle follows, official or not. Keep this file as is: add your own tests next to it. */
 final class ContractTest extends TestCase
 {
     private string $root;
@@ -27,9 +23,15 @@ final class ContractTest extends TestCase
 
     public function testManifestFollowsTheSchema(): void
     {
-        $data = json_decode((string) file_get_contents($this->root . '/bundle.json'), true);
+        $this->assertSame([], BundleManifest::validationErrors($this->manifest(), '{{slug}}'));
+    }
 
-        $this->assertSame([], BundleManifest::validationErrors($data, '{{slug}}'));
+    public function testEntryClassAgreesWithTheManifest(): void
+    {
+        $bundle = (new \ReflectionClass({{Studly}}Bundle::class))->newInstanceWithoutConstructor();
+
+        $this->assertSame($this->manifest()['slug'], $bundle->getName());
+        $this->assertSame($this->manifest()['version'], $bundle->getVersion());
     }
 
     public function testOnlyTheContractClassesAreUsed(): void
@@ -42,20 +44,22 @@ final class ContractTest extends TestCase
         $this->assertSame([], ContractUsageScanner::functionViolations($this->paths()));
     }
 
-    public function testTranslationsFollowTheContract(): void
+    public function testEveryRouteIsProtected(): void
     {
-        $report = TranslationContractChecker::violations($this->root, '{{slug}}', dirname($this->root, 2) . '/Kintai/lang');
-
-        $this->assertSame([], array_filter($report), json_encode($report, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        $this->assertSame([], RouteProtectionChecker::violations($this->root . '/routes.php'));
     }
 
-    public function testTheBundleDeclaresItsNavigationAndPermissions(): void
+    public function testTranslationsFollowTheContract(): void
     {
-        $bundle = (new \ReflectionClass({{Studly}}Bundle::class))->newInstanceWithoutConstructor();
+        $report = TranslationContractChecker::violations($this->root, '{{slug}}', KINTAI_ROOT . '/lang');
 
-        $this->assertSame('{{slug}}', $bundle->getName());
-        $this->assertSame(['{{prefix}}' => ['view']], $bundle->permissions());
-        $this->assertCount(1, $bundle->navigation());
+        $this->assertSame([], array_filter($report), (string) json_encode($report, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    }
+
+    /** @return array<string, mixed> */
+    private function manifest(): array
+    {
+        return json_decode((string) file_get_contents($this->root . '/bundle.json'), true);
     }
 
     /** @return list<string> */

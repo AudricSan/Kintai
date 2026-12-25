@@ -33,7 +33,7 @@ if (!function_exists('env')) {
     function env(string $key, mixed $default = null): mixed
     {
         $value = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
-        return ($value === false || $value === null) ? $default : $value;
+        return $value === false ? $default : $value;
     }
 }
 
@@ -159,10 +159,13 @@ if (!function_exists('bundle_asset')) {
                 return null;
             }
             $manager = $container->make(\kintai\Core\BundleManager::class);
-            if ($manager->assetsPathFor($slug) === null) {
+            $root = $manager->assetsPathFor($slug);
+            if ($root === null) {
                 return null;
             }
-            $version = $manager->versionOf($slug) ?? '0';
+            // Date du fichier en plus de la version : l'asset est mis en cache un an, et pendant le développement d'un
+            // bundle il change sans que la version change.
+            $version = ($manager->versionOf($slug) ?? '0') . '-' . (int) @filemtime(rtrim($root, '/\\') . '/' . ltrim($path, '/'));
             return base_url() . '/bundle-assets/' . rawurlencode($slug) . '/' . ltrim($path, '/') . '?v=' . urlencode($version);
         } catch (\Throwable) {
             return null;

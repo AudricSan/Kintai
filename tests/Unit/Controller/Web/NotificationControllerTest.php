@@ -315,8 +315,7 @@ final class NotificationControllerTest extends TestCase
     /** « /\site » est lu par les navigateurs comme « //site » : une autre origine. */
     public function testOpenIgnoresBackslashAndControlCharacterLinks(): void
     {
-        foreach (['/\evil.example.com', '/ok\evil', "/ok
-x", 'https://evil.example.com'] as $bad) {
+        foreach (['/\evil.example.com', '/ok\evil', "/ok\r\nx", 'https://evil.example.com'] as $bad) {
             $this->notifications = $this->createMock(NotificationRepositoryInterface::class);
             $this->notifications->method('findById')->with(10)->willReturn(['id' => 10, 'user_id' => 5, 'link' => $bad]);
             $this->notifications->method('markRead');
@@ -357,7 +356,7 @@ x", 'https://evil.example.com'] as $bad) {
     {
         $router = new Router();
         foreach (['notifications.open' => '/notifications/{id}/open', 'notifications.read_all' => '/notifications/read-all',
-                  'notifications.delete_all' => '/notifications/delete-all', 'notifications.index' => '/notifications'] as $name => $path) {
+            'notifications.delete_all' => '/notifications/delete-all', 'notifications.index' => '/notifications'] as $name => $path) {
             $router->get($path, [\stdClass::class, 'x'], name: $name);
         }
         Container::getInstance()->instance(Router::class, $router);

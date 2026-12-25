@@ -13,6 +13,7 @@ use kintai\Core\Request;
 use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\LicenseClientService;
 use kintai\Core\Services\PlanLimitService;
+use kintai\Tests\Support\FakeBundleManagerFactory;
 use kintai\UI\Controller\Web\System\BundleSettingsController;
 use kintai\UI\ViewRenderer;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -103,6 +104,7 @@ final class BundleSettingsControllerTest extends TestCase
                 $this->createStub(UserRepositoryInterface::class),
                 new LicenseClientService($this->createStub(AppSettingsRepositoryInterface::class), ['base_url' => '', 'api_key' => '']),
             ),
+            FakeBundleManagerFactory::withActiveSlugs([]),
         );
     }
 

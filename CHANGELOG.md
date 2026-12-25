@@ -6,6 +6,47 @@ All notable changes to Kintai are documented here.
 
 ## [Unreleased]
 
+### CI
+- The CI turns off the OPcache JIT, which its PHP installer enables although PHP leaves it off by default: with PHP 8.3 it crashed the test server in about 1 crawl out of 25. The crawl now lists the page that really failed instead of stopping at `/login`. The README asks to leave the JIT off.
+- The PHP code now has a formatter, PHP-CS-Fixer (PER-CS): `composer format` fixes, `composer format:check` checks, and the `lint` job refuses unformatted code. The whole code base (views excepted) is reformatted, with no change in behavior.
+- Static analysis goes from PHPStan level 0 to **level 5** with no accepted errors: a stub (`scripts/phpstan/Eloquent.stub`) describes the Eloquent models, the wrong annotations are fixed and unused code is removed. A service whose constructor has a union-typed parameter no longer crashes the container: its default value is used.
+- Dependencies updated within the existing constraints, so that `composer audit` reports nothing: guzzle 8.8.1, carbon 3.16.1, fpdi 2.6.12, phpdotenv 5.8.1, pki-framework 1.6.5, and the packages they require.
+- New `lint` job on every pull request: PHP and JavaScript syntax of the whole repository, JSON files (languages, `composer.json`, contract snapshot), `composer validate` and `composer audit`, and static analysis with PHPStan (level 5, `phpstan.neon`). The `crawl-smoke` job is removed: `crawl-bundles-smoke` runs the same crawl with the bundles installed.
+
+### Added
+- Bundles: `php scripts/dev-bundle.php <folder> [--watch] [--fresh]` installs a bundle under development into the local instance, through the real installer (manifest check, migrations, permissions). `--watch` reinstalls it on every change, `--fresh` recreates its tables.
+- Bundles: `examples/kintai-bundle-coffee-fund`, a complete example bundle (migration, repository, protected pages, API endpoint, tests). The Core test suite runs it, so it always matches the current code.
+- Bundles: the generated contract test now reports every route that is not really protected (`tests/Support/RouteProtectionChecker.php`).
+
+### Changed
+- Admin controllers: `AdminShiftController` (1,180 lines) and `AdminUserController` (1,007 lines) are split by page: planning views and conflicts on one side, creation, exports and hourly rates on the other. The overlap rule and the visible-staff list, each written several times, now live in `ShiftOverlaps` and `EmployeeDirectory`. URLs, route names, permissions and pages are unchanged.
+- Store statistics: `StoreStatsService` (1,084 lines, one method of 339) is split into one class per topic under `src/Core/Services/StoreStats/`. No figure changes, and the bundle contract is unchanged.
+- Performance: pages run far fewer database queries. On a database of 98 users and 6,865 shifts, the staff list goes from 594 to 40, the home page from 462 to 89, and the calendar from 254 to 31. A row already read is reused during the web request (`ReadMemo`), and any write clears that memory. The calendar and the staff list read only the shifts of the month.
+- Shifts: moving a shift by drag and drop, quick creation in the timeline, and the API (create, update, delete) now **notify the employee**, as the form already did. The Excel import stays silent.
+- Shifts: assigning a shift to someone who is not a member of the store now asks for confirmation (form and timeline). Existing shifts in that situation can still be edited.
+- API: creating or updating a shift now follows the same rules as the planning. An approved leave is refused (`409`); an employee outside the store (`not_store_member`) or unavailable that day (`availability_conflict`) also answers `409`, and `force_availability: true` confirms.
+- Shifts: the form, the timeline, the import and the API now save through a single service, `ShiftWriter`. Moving a shift also updates its displayed type, and the API fills it in when none is given.
+- Documentation: the French and Japanese READMEs match the English one again, and links to pages that moved to the wiki are repaired.
+
+### Fixed
+- Restore and reset: the whole application, including the API, the cron endpoints and the Owner, is now closed (503) while a backup is restored or the application is reset, using a lock file kept outside the database; `scripts/cron.php` refuses to run a task meanwhile. A lock left behind by a crashed process expires after two hours.
+- Reset (factory and data) with a MySQL table prefix: tables are now matched with the prefix, so the preserved tables (`users`, `app_settings`...) are kept in data mode, and tables of other applications in the same database are no longer touched.
+- Store statistics, dates: the days around New Year stay in the right week (1 January 2027 was filed under `2027-53`). On the 29th to 31st, the 12-month chart no longer skips months, and the home page compares payroll with the previous month instead of the current one. A clock change no longer breaks a run of consecutive working days.
+- Shifts: the web forms, drag and drop and the Excel import now refuse impossible dates and times instead of saving them. An import row with an unreadable time is skipped.
+- Backups: a backup that could not be written completely (full disk, locked or unreadable file) is now reported as a failure and its archive deleted, instead of being announced as successful. The database is copied through SQLite or a MySQL snapshot, so a write in progress can no longer end up half-saved. A data reset is refused when its backup fails.
+- Backups: restoring checks the archive before touching anything (readable, contains a sound database, same database type), runs in maintenance mode, and keeps the current data if it fails: single transaction on SQLite, automatic return to the previous database on MySQL, and uploaded files put back in both cases. Tables created since the backup are removed. SQLite instances with a custom database path are now backed up and restored from that path.
+- Bundles: a bundle that throws while it is read, registered or booted (syntax error, missing class, exception) no longer takes the whole application down. It is set aside with its routes, the other bundles keep working, and `/admin/bundles` shows the error. A PHP fatal error, such as a missing abstract method, still cannot be caught.
+- Security: a route that declares a `permission:` without the middlewares that check it (sign-in, then permission) is now refused with a 403 to everyone, Owner included, instead of being served to anyone.
+- Bundles: a bundle generated by `scripts/new-bundle.php` declared a permission on its page but not the middlewares that check it, so the page could be opened without signing in. The template now declares both.
+- Bundles: `scripts/new-bundle.php` works from any folder (its tests no longer need a fixed folder layout nor their own `composer install`), generates English files, a `LICENSE`, and a release workflow that only needs a `main` branch.
+- Bundles: reinstalling a version whose migration fails no longer deletes the version in place; a folder that cannot be replaced is reported instead of being ignored.
+- Bundles: `bundle_asset()` URLs also change when the file changes, so an edited stylesheet is no longer served from the browser cache for the same version.
+- Scheduling — the manager calendar (`/admin/shifts/calendar`) now applies the same store scope as the list and the timeline to its employee and store filters: an employee or a store outside the managed ones is ignored, and an employee shared between stores only shows the shifts of the managed ones.
+
+## [0.3.5 – 0.3.16] - 2026-12-09
+
+_Archive: everything published by the alpha releases v0.3.5 to v0.3.16, previously accumulated under `[Unreleased]`. New entries go back under `[Unreleased]`._
+
 ### Removed
 - Dashboard: the **collapse button** on widgets is removed (button, styles, script, translations and the `data-widget-collapsed` attribute). Widgets previously collapsed now display normally; the `collapsed` key of saved layouts is kept but ignored.
 

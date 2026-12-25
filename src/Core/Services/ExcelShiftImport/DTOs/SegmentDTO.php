@@ -30,7 +30,7 @@ final class SegmentDTO
 
     public function isWhite(): bool
     {
-        if ($this->color === null) return true;
+        if ($this->color === null) { return true; }
         $c = strtoupper(trim($this->color));
         return in_array($c, ['FFFFFFFF', 'FFFFFF', 'FF000000'], true);
     }
@@ -60,7 +60,7 @@ final class SegmentDTO
             'color'            => $this->color,
             'is_white'         => $this->isWhite(),
             'has_top_border'   => $this->hasTopBorder,
-            'has_bottom_border'=> $this->hasBottomBorder,
+            'has_bottom_border' => $this->hasBottomBorder,
             'has_both_borders' => $this->hasBothBorders(),
             'employee_name'    => $this->employeeName,
             'metadata'         => $this->metadata,

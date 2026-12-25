@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\RoleAssignment as EloquentRoleAssignment;
 
 final class DatabaseRoleAssignmentRepository implements RoleAssignmentRepositoryInterface
@@ -18,7 +19,19 @@ final class DatabaseRoleAssignmentRepository implements RoleAssignmentRepository
 
     public function findByUser(int $userId): array
     {
-        return EloquentRoleAssignment::where('user_id', $userId)->get()->toArray();
+        return ReadMemo::grouped(
+            'role_assignments.user',
+            $userId,
+            static fn(): array => EloquentRoleAssignment::where('user_id', $userId)->orderBy('id')->get()->toArray(),
+            static function (): array {
+                $byUser = [];
+                foreach (EloquentRoleAssignment::orderBy('id')->get()->toArray() as $row) {
+                    $byUser[(int) $row['user_id']][] = $row;
+                }
+                return $byUser;
+            },
+            []
+        );
     }
 
     public function findByRole(int $roleId): array

@@ -14,7 +14,7 @@ use kintai\Core\Database\Migration;
  *
  * Les heures silencieuses sont deux colonnes de users (HH:MM, fuseau de l'instance) ; la plage peut passer minuit.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasTable('notification_preferences')) {

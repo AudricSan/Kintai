@@ -23,7 +23,7 @@ final class DashboardLayoutRepositoriesTest extends TestCase
         $capsule->bootEloquent();
 
         // Les migrations lisent $this->capsule : on les charge depuis un objet qui le porte, comme MigrationRunner.
-        $loader = new class($capsule) {
+        $loader = new class ($capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object

@@ -21,7 +21,7 @@ final class DashboardGridRenderTest extends TestCase
 
         $router = new Router();
         foreach (['admin.dashboard.widgets', 'admin.dashboard.layout', 'admin.requests', 'admin.users', 'admin.stores', 'admin.shifts', 'admin.shift_types',
-                  'employee.dashboard.widgets', 'employee.dashboard.layout', 'employee.shifts.day'] as $i => $name) {
+            'employee.dashboard.widgets', 'employee.dashboard.layout', 'employee.shifts.day'] as $i => $name) {
             $router->post('/r' . $i, [\stdClass::class, 'x'], name: $name);
         }
         Container::getInstance()->instance(Router::class, $router);

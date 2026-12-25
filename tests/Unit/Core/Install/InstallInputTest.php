@@ -19,8 +19,8 @@ final class InstallInputTest extends TestCase
         return new InstallRequirements(
             sys_get_temp_dir(),
             '8.3.5',
-            static fn (string $ext): bool => !in_array($ext, $missing, true),
-            static fn (): bool => true,
+            static fn(string $ext): bool => !in_array($ext, $missing, true),
+            static fn(): bool => true,
         );
     }
 

@@ -12,6 +12,7 @@ use kintai\Core\SessionFlash;
 use kintai\Core\Services\AppSettingsService;
 use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\BackupService;
+use kintai\Core\Services\DataMaintenanceLock;
 use kintai\Core\BundleDiscoveryService;
 use kintai\Core\Services\GithubUpdateService;
 use kintai\Core\Services\UpdateService;
@@ -30,6 +31,7 @@ final class BackupController
         private readonly MigrationRunner $migrator,
         private readonly AppSettingsService $settings,
         private readonly AuditLogger $auditLogger,
+        private readonly DataMaintenanceLock $maintenanceLock,
     ) {}
 
     /** GET /admin/backup/download?filename= — télécharge une archive de sauvegarde existante. */
@@ -290,7 +292,17 @@ final class BackupController
             return Response::redirect($this->base() . '/admin/backup?success=error_no_file');
         }
 
+        // La base est remplacée : les pages sont fermées pendant ce temps. Le réglage est lui-même dans la base, donc
+        // remis explicitement à sa valeur d'avant, quelle que soit celle de la sauvegarde restaurée. Il ne ferme ni
+        // l'API ni le cron : c'est le verrou fichier, indépendant de la base, qui ferme tout le temps de la restauration.
+        $wasMaintenanceEnabled = $this->settings->maintenanceModeEnabled();
+        $this->settings->setMany(['maintenance_mode_enabled' => '1']);
+        set_time_limit(0);
+
+        $locked = false;
         try {
+            $this->maintenanceLock->acquire('restore');
+            $locked = true;
             $this->backup->restore($filename);
             $this->backup->enforceRetention($this->settings->backupMaxKeep());
             $this->auditLogger->log($request, 'backup.restored', 'system', null, ['filename' => $filename]);
@@ -298,6 +310,16 @@ final class BackupController
         } catch (\Throwable $e) {
             SessionFlash::put('danger', __('error_prefix') . $e->getMessage());
             return Response::redirect($this->base() . '/admin/backup?success=error_failed');
+        } finally {
+            // Levé d'abord : la base est de nouveau stable, et le réglage ci-dessous peut échouer.
+            if ($locked) {
+                $this->maintenanceLock->release();
+            }
+            try {
+                $this->settings->setMany(['maintenance_mode_enabled' => $wasMaintenanceEnabled ? '1' : '0']);
+            } catch (\Throwable) {
+                // Base inutilisable : le message de l'échec, déjà en session, compte plus que ce réglage.
+            }
         }
     }
 

@@ -15,9 +15,7 @@ final class FakeIsActiveBundle extends Bundle
         return 'fake-bundle';
     }
 
-    public function register(): void
-    {
-    }
+    public function register(): void {}
 }
 
 final class FakeAssetBundle extends Bundle
@@ -32,9 +30,7 @@ final class FakeAssetBundle extends Bundle
         return '1.2.3';
     }
 
-    public function register(): void
-    {
-    }
+    public function register(): void {}
 
     public function getAssetsPath(): ?string
     {

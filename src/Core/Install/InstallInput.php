@@ -34,7 +34,7 @@ final class InstallInput
     /** @param array<string, mixed> $post $_POST ; $defaultLocale sert quand app_locale est absent (installation scriptée) */
     public static function fromPost(array $post, string $defaultLocale): self
     {
-        $str = static fn (string $key, string $default = ''): string => is_string($post[$key] ?? null) ? $post[$key] : $default;
+        $str = static fn(string $key, string $default = ''): string => is_string($post[$key] ?? null) ? $post[$key] : $default;
 
         return new self(
             firstName:            trim($str('admin_first_name')),

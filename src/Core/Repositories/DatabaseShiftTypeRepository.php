@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\ShiftType as EloquentShiftType;
 use kintai\Domain\Eloquent\ShiftTypeStore;
 
@@ -55,7 +55,7 @@ final class DatabaseShiftTypeRepository implements ShiftTypeRepositoryInterface
 
     public function findAll(): array
     {
-        return EloquentShiftType::all()->toArray();
+        return ReadMemo::remember('shift_types.all', static fn(): array => EloquentShiftType::all()->toArray());
     }
 
     public function save(array $data): array
@@ -88,7 +88,7 @@ final class DatabaseShiftTypeRepository implements ShiftTypeRepositoryInterface
     {
         return ShiftTypeStore::where('shift_type_id', $shiftTypeId)
             ->pluck('store_id')
-            ->map(fn ($id) => (int) $id)
+            ->map(fn($id) => (int) $id)
             ->toArray();
     }
 

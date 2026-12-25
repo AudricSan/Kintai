@@ -26,8 +26,7 @@ final readonly class BundleRegistryListing
     public function __construct(
         public string $name,
         public array $bundles,
-    ) {
-    }
+    ) {}
 
     public static function fromArray(mixed $data): ?self
     {

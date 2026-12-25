@@ -46,7 +46,7 @@ final class StaleDashboardWidgetPrefsCleanupTest extends TestCase
     private function reRunCleanupMigration(Capsule $capsule): void
     {
         $file = dirname(__DIR__, 2) . '/database/migrations/php/2026_08_05_000000_reset_stale_dashboard_widget_prefs.php';
-        $loader = new class($capsule) {
+        $loader = new class ($capsule) {
             public Capsule $capsule;
             public function __construct(Capsule $capsule) { $this->capsule = $capsule; }
             public function load(string $file): Migration

@@ -118,7 +118,6 @@ trait CalendarSyncFixture
         $this->sync = new CalendarSyncService(
             $this->repo,
             new GoogleCalendarClient($this->google, $this->http),
-            $this->google,
             $this->secrets,
             $this->shifts,
             new DatabaseShiftTypeRepository(),

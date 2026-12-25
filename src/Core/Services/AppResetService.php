@@ -30,8 +30,7 @@ final class AppResetService
     public function __construct(
         private readonly Capsule $capsule,
         private readonly MigrationRunner $migrationRunner,
-    ) {
-    }
+    ) {}
 
     /**
      * Vide toutes les données opérationnelles en conservant l'Owner, les stores/rôles
@@ -83,6 +82,13 @@ final class AppResetService
         return $toWipe;
     }
 
+    /**
+     * Tables de l'application, sans le préfixe : elles repassent par le query builder, qui le rajoute. Avec un
+     * préfixe, la base peut être partagée : les tables qui ne le portent pas appartiennent à d'autres applications
+     * et ne sont jamais touchées (même filtre que BackupService::getMysqlTableNames()).
+     *
+     * @return list<string>
+     */
     private function allTableNames(): array
     {
         $conn = $this->capsule->getConnection();
@@ -90,15 +96,28 @@ final class AppResetService
 
         if ($driver === 'sqlite') {
             $rows = $conn->select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
-            return array_map(fn($r) => $r->name, $rows);
+            $names = array_map(fn($r) => (string) $r->name, $rows);
+        } else {
+            $rows = $conn->select('SHOW TABLES');
+            $key = 'Tables_in_' . $conn->getConfig('database');
+            $names = array_map(function ($row) use ($key) {
+                $arr = (array) $row;
+                return (string) ($arr[$key] ?? reset($arr));
+            }, $rows);
         }
 
-        $rows = $conn->select('SHOW TABLES');
-        $key = 'Tables_in_' . $conn->getConfig('database');
-        return array_map(function ($row) use ($key) {
-            $arr = (array) $row;
-            return $arr[$key] ?? reset($arr);
-        }, $rows);
+        $prefix = $conn->getTablePrefix();
+        if ($prefix === '') {
+            return $names;
+        }
+
+        $tables = [];
+        foreach ($names as $name) {
+            if (str_starts_with($name, $prefix)) {
+                $tables[] = substr($name, strlen($prefix));
+            }
+        }
+        return $tables;
     }
 
     private function truncateTables(array $tables): void

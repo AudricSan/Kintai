@@ -30,10 +30,10 @@ final class ShiftService implements ShiftServiceInterface
             $uid = (int) ($s['user_id'] ?? 0);
             $date = $s['shift_date'] ?? '';
 
-            if (!in_array($sid, $storeIds, true)) return false;
-            if ($date < $monthStart || $date > $monthEnd) return false;
-            if ($filterStoreId > 0 && $sid !== $filterStoreId) return false;
-            if ($filterUserId > 0 && $uid !== $filterUserId) return false;
+            if (!in_array($sid, $storeIds, true)) { return false; }
+            if ($date < $monthStart || $date > $monthEnd) { return false; }
+            if ($filterStoreId > 0 && $sid !== $filterStoreId) { return false; }
+            if ($filterUserId > 0 && $uid !== $filterUserId) { return false; }
 
             return true;
         }));
@@ -59,13 +59,19 @@ final class ShiftService implements ShiftServiceInterface
 
     public function getCalendarData(array $userIds, string $startDate, string $endDate, int $filterStoreId = 0): array
     {
+        if ($userIds === []) {
+            return [];
+        }
+        $byUser = [];
+        foreach ($this->shifts->findBetween($filterStoreId > 0 ? [$filterStoreId] : null, $startDate, $endDate) as $s) {
+            $byUser[(int) ($s['user_id'] ?? 0)][] = $s;
+        }
+
+        // Dans l'ordre de $userIds, qui est celui de l'affichage à l'intérieur d'un jour.
         $shiftsByDate = [];
         foreach ($userIds as $uid) {
-            foreach ($this->shifts->findByUser($uid) as $s) {
-                $d = $s['shift_date'] ?? '';
-                if ($d < $startDate || $d > $endDate) continue;
-                if ($filterStoreId > 0 && (int) ($s['store_id'] ?? 0) !== $filterStoreId) continue;
-                $shiftsByDate[$d][] = $s;
+            foreach ($byUser[(int) $uid] ?? [] as $s) {
+                $shiftsByDate[$s['shift_date']][] = $s;
             }
         }
         return $shiftsByDate;
@@ -78,10 +84,10 @@ final class ShiftService implements ShiftServiceInterface
         $absences = Absences::current();
         foreach ($userIds as $uid) {
             foreach ($absences->forUser((int) $uid) as $req) {
-                if (($req['status'] ?? '') !== 'approved') continue;
+                if (($req['status'] ?? '') !== 'approved') { continue; }
                 $start = max($req['start_date'] ?? '', $startDate);
                 $end   = min($req['end_date'] ?? '', $endDate);
-                if ($start > $end) continue;
+                if ($start > $end) { continue; }
                 $cursor = new \DateTimeImmutable($start);
                 $last   = new \DateTimeImmutable($end);
                 while ($cursor <= $last) {

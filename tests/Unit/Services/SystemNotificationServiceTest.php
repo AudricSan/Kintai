@@ -51,7 +51,7 @@ final class SystemNotificationServiceTest extends TestCase
         $users = $this->createStub(UserRepositoryInterface::class);
         $users->method('findById')->willReturnCallback(fn(int $id): array => ['id' => $id, 'is_active' => 1, 'deleted_at' => null]);
 
-        $source = new class($this) implements SystemAlertSourceInterface {
+        $source = new class ($this) implements SystemAlertSourceInterface {
             public function __construct(private readonly SystemNotificationServiceTest $test) {}
 
             public function all(): array

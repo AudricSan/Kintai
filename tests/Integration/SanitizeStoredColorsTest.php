@@ -50,7 +50,7 @@ final class SanitizeStoredColorsTest extends TestCase
             $db->table('roles')->insert(['id' => $id + 100, 'name' => "R{$id}", 'slug' => "r{$id}", 'color' => $color]);
         }
 
-        $loader = new class($this->capsule) {
+        $loader = new class ($this->capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object

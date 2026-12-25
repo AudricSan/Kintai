@@ -138,7 +138,7 @@ final class ExcelShiftImportService
         $results = [];
         foreach ($deduplicated as $shift) {
             $name = trim($shift->getEmployeeName() ?? '');
-            if ($name === '') continue;
+            if ($name === '') { continue; }
 
             $results[] = [
                 'date'            => $shift->getDate(),
@@ -232,4 +232,3 @@ final class ExcelShiftImportService
     }
 
 }
-

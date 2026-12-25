@@ -12,7 +12,7 @@ use kintai\Core\Database\Migration;
  * reçoivent la même échéance, comptée à partir de cette migration : ils continuent de fonctionner, puis le
  * client devra se reconnecter.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     private const TTL = 90 * 86400;
 
     public function up(): void

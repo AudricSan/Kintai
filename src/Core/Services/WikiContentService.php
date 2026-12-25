@@ -246,14 +246,6 @@ final class WikiContentService
         return $this->slugMaps()['local'][$lang][$slug] ?? $slug;
     }
 
-    /**
-     * Clé de page (slug anglais) d'un nom de fichier traduit, ou le nom lui-même s'il n'est pas connu.
-     */
-    private function pageKey(string $lang, string $localSlug): string
-    {
-        return $this->slugMaps()['key'][$lang][$localSlug] ?? $localSlug;
-    }
-
     /** @var array{local: array<string, array<string, string>>, key: array<string, array<string, string>>}|null */
     private ?array $slugMaps = null;
 
@@ -366,7 +358,7 @@ final class WikiContentService
     {
         $lines = array_filter(
             explode("\n", $md),
-            static fn (string $line): bool => !str_contains($line, '🌐')
+            static fn(string $line): bool => !str_contains($line, '🌐')
         );
 
         return implode("\n", $lines);

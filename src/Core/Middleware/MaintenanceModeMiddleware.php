@@ -11,11 +11,17 @@ use kintai\Core\Exceptions\ServiceUnavailableException;
 use kintai\Core\Request;
 use kintai\Core\Response;
 use kintai\Core\Services\AppSettingsService;
+use kintai\Core\Services\DataMaintenanceLock;
 
 /**
- * Bloque les pages web par une 503 quand le mode maintenance est activé.
+ * Ferme l'application par une 503, dans deux cas.
  *
- * L'API (/api/*) et les endpoints cron externes (/cron/*) restent joignables
+ * 1. Le verrou fichier d'une restauration ou d'une réinitialisation est posé (DataMaintenanceLock) : tout est fermé,
+ *    pages, /api/, /cron/, /login et Owner compris. Il est lu en premier et sans toucher à la base, qui est alors
+ *    en cours de remplacement et ne peut pas servir de source fiable. Un en-tête Retry-After accompagne la réponse.
+ * 2. Le mode maintenance est activé (réglage en base) : seules les pages web sont bloquées.
+ *
+ * Dans le second cas, l'API (/api/*) et les endpoints cron externes (/cron/*) restent joignables
  * pour ne pas casser les intégrations pendant la fenêtre de mise à jour.
  * L'Owner garde toujours un accès complet (y compris pour se connecter via
  * /login), afin de pouvoir désactiver la maintenance ou vérifier le site.
@@ -24,10 +30,20 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
 {
     private const BYPASS_PREFIXES = ['/api/', '/cron/'];
 
-    public function __construct(private readonly Container $container) {}
+    /** Délai conseillé aux clients avant de réessayer pendant une opération sur les données (secondes). */
+    private const LOCK_RETRY_AFTER = 60;
+
+    public function __construct(
+        private readonly Container $container,
+        private readonly ?DataMaintenanceLock $lock = null,
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
+        if (($this->lock ?? new DataMaintenanceLock())->isHeld()) {
+            throw new ServiceUnavailableException(__('error_503_message'), ['Retry-After' => (string) self::LOCK_RETRY_AFTER]);
+        }
+
         $uri = $request->uri();
 
         foreach (self::BYPASS_PREFIXES as $prefix) {

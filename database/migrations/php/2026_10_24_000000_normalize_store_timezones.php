@@ -19,7 +19,7 @@ use kintai\Core\Services\StoreTimezone;
  * corrige chaque événement. On annule ici la date de la dernière réconciliation de chaque liaison pour que la prochaine
  * exécution de la tâche calendar-sync la fasse tout de suite, au lieu d'attendre jusqu'à 6 heures.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $db = $this->capsule->getConnection();

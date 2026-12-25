@@ -21,7 +21,7 @@ Kintaiは **GNU Affero General Public License v3.0**（AGPL-3.0）の下で公�
 
 ### 機能提案
 
-**Feature Request** テンプレートを使ってissueを作成してください。ユースケースと、それがプロジェクトの方向性に合致する理由を説明してください — プロダクトの方向性については [プロダクトビジョン (wiki)](https://github.com/AudricSan/Kintai/wiki/ja/%E3%83%97%E3%83%AD%E3%83%80%E3%82%AF%E3%83%88%E3%83%93%E3%82%B8%E3%83%A7%E3%83%B3) を参照してください。
+**Feature Request** テンプレートを使ってissueを作成してください。ユースケースと、それがプロジェクトの方向性に合致する理由を説明してください — プロダクトの方向性については [プロダクトビジョン (wiki)](https://github.com/AudricSan/Kintai/wiki/%E3%83%97%E3%83%AD%E3%83%80%E3%82%AF%E3%83%88%E3%83%93%E3%82%B8%E3%83%A7%E3%83%B3) を参照してください。
 
 ### プルリクエストの提出
 
@@ -29,7 +29,7 @@ Kintaiは **GNU Affero General Public License v3.0**（AGPL-3.0）の下で公�
 2. ブランチを作成する：`git checkout -b feat/my-feature` または `fix/my-bug`
 3. 下記の規約に従って変更を行う
 4. テストを実行する：`./vendor/bin/phpunit`
-5. `develop` ブランチ（日常作業のデフォルトの統合ブランチ — ここへのマージではリリースは公開**されません**）に対してプルリクエストを開く。`main`・`alpha`・`beta` は保護されたリリースチャンネル用ブランチで、いずれかへのマージはGitHub Releaseの自動タグ付け・公開をトリガーするため、`develop` を順に昇格させるときにのみ意図的に更新されます（[releasing.ja.md](releasing.ja.md) を参照）
+5. `develop` ブランチ（日常作業のデフォルトの統合ブランチ — ここへのマージではリリースは公開**されません**）に対してプルリクエストを開く。`main`・`alpha`・`beta` は保護されたリリースチャンネル用ブランチで、いずれかへのマージはGitHub Releaseの自動タグ付け・公開をトリガーするため、`develop` を順に昇格させるときにのみ意図的に更新されます（[リリースの作成手順 (wiki)](https://github.com/AudricSan/Kintai/wiki/%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9%E3%81%AE%E4%BD%9C%E6%88%90%E6%89%8B%E9%A0%86) を参照）
 
 ## コーディング規約
 
@@ -42,6 +42,7 @@ Kintaiは **GNU Affero General Public License v3.0**（AGPL-3.0）の下で公�
 - SQLiteでは `ON DELETE CASCADE` が適用されないため、依存する行の削除はリポジトリのコードで明示的に行う
 - コード内のコメントはフランス語で記述する。それ以外（コミットメッセージ、PRの説明、ドキュメント）はすべて英語
 - `illuminate/database`（ORMとしてのみ使用するEloquent）以外の外部フレームワーク依存を追加しない
+- PHPコードはPER-CSに従います（`.php-cs-fixer.dist.php`）。コミット前に `composer format` を実行してください。従っていないコードはCIで拒否されます
 - ビュー内でインラインの `style="..."` は使用禁止 — `public/assets/css/src/` 配下のCSSモジュールを拡張すること
 - ビューやコンポーネントにインラインのイベントハンドラー（`onclick=`、`onchange=`、`onsubmit=`、`oninput=` など）、`javascript:` リンク、nonce のない `<script>` を置かないこと — Content-Security-Policy（`script-src 'self' 'nonce-…'`）が黙ってブロックします。`data-on-click`/`data-on-change`/`data-args`、`data-submit-on-change`、`data-confirm`、`data-stop-propagation`（`public/assets/js/modules/csp-actions.js`）と `<script nonce="<?= csp_nonce() ?>">` を使ってください。違反すると `NoInlineScriptGuardTest` が失敗します。バンドル作者は the wiki page [Creating a Bundle](https://github.com/AudricSan/Kintai/wiki/Creating-a-Bundle)（「Content Security Policy」）を参照
 - フィルターバーは即座に適用される仕組みにすること — 「フィルター」ボタンは不要。テキスト入力は `input` イベントでデバウンスしてフォームを送信し（`public/assets/js/app.js` の `form.filter-bar`/`form.shifts-filters` を対象とした汎用処理を参照）、`select`/日付フィールドは `onchange` で送信する。これは名前・テキスト検索フィールドを含むすべてのフィルターに適用される
@@ -65,6 +66,6 @@ README、CHANGELOG、CONTRIBUTING、SECURITY は、英語・フランス語（`.
 
 ## まず見るべき場所
 
-- [アーキテクチャ (wiki)](https://github.com/AudricSan/Kintai/wiki/ja/%E3%82%A2%E3%83%BC%E3%82%AD%E3%83%86%E3%82%AF%E3%83%81%E3%83%A3) — フレームワークの構成
-- [データベース戦略 (wiki)](https://github.com/AudricSan/Kintai/wiki/ja/%E3%83%87%E3%83%BC%E3%82%BF%E3%83%99%E3%83%BC%E3%82%B9%E6%88%A6%E7%95%A5) — モデル、リポジトリ、マイグレーション
+- [アーキテクチャ (wiki)](https://github.com/AudricSan/Kintai/wiki/%E3%82%A2%E3%83%BC%E3%82%AD%E3%83%86%E3%82%AF%E3%83%81%E3%83%A3) — フレームワークの構成
+- [データベース戦略 (wiki)](https://github.com/AudricSan/Kintai/wiki/%E3%83%87%E3%83%BC%E3%82%BF%E3%83%99%E3%83%BC%E3%82%B9%E6%88%A6%E7%95%A5) — モデル、リポジトリ、マイグレーション
 - [CHANGELOG.ja.md](CHANGELOG.ja.md) — 最近の変更内容

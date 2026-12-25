@@ -21,11 +21,15 @@ use kintai\Core\Repositories\UserShiftTypeRateRepositoryInterface;
 use kintai\Core\Request;
 use kintai\Core\Response;
 use kintai\Core\Services\AuditLogger;
+use kintai\Core\Services\EmployeeDirectory;
 use kintai\Core\Services\LicenseClientService;
 use kintai\Core\Services\Log;
 use kintai\Core\Services\PlanLimitService;
 use kintai\Core\Services\RoleAssignmentSyncService;
 use kintai\UI\Controller\Web\Staff\AdminUserController;
+use kintai\UI\Controller\Web\Staff\AdminUserCreateController;
+use kintai\UI\Controller\Web\Staff\AdminUserExportController;
+use kintai\UI\Controller\Web\Staff\AdminUserRateController;
 use kintai\UI\ViewRenderer;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
@@ -53,7 +57,7 @@ final class AdminUserControllerTest extends TestCase
         $this->ensureViewFile('staff.users-form');
         $this->ensureViewFile('staff.users-export-pdf');
         $this->ensureViewFile('layout.app');
-        
+
         $this->users = $this->createStub(UserRepositoryInterface::class);
         $this->stores = $this->createStub(StoreRepositoryInterface::class);
         $this->storeUsers = $this->createStub(StoreUserRepositoryInterface::class);
@@ -91,12 +95,8 @@ final class AdminUserControllerTest extends TestCase
                 new AuditLogger(),
                 new RoleAssignmentSyncService($this->roles, $this->roleAssignments),
                 new PermissionService($this->roleAssignments, $this->roles),
-                new PlanLimitService(
-                    $this->stores,
-                    $this->users,
-                    new LicenseClientService($this->createStub(AppSettingsRepositoryInterface::class), ['base_url' => '', 'api_key' => '']),
-                ),
                 new OwnerGuard(new PermissionService($this->roleAssignments, $this->roles), $this->users),
+                $this->directory(),
                 null,
                 new UserAnonymizer(
                     $this->users,
@@ -109,6 +109,52 @@ final class AdminUserControllerTest extends TestCase
         }
 
         return $this->controller;
+    }
+
+    private function directory(): EmployeeDirectory
+    {
+        return new EmployeeDirectory($this->users, $this->storeUsers, new PermissionService($this->roleAssignments, $this->roles));
+    }
+
+    private function createController(): AdminUserCreateController
+    {
+        return new AdminUserCreateController(
+            new ViewRenderer(sys_get_temp_dir()),
+            $this->users,
+            $this->stores,
+            $this->storeUsers,
+            new AuditLogger(),
+            new RoleAssignmentSyncService($this->roles, $this->roleAssignments),
+            new PlanLimitService(
+                $this->stores,
+                $this->users,
+                new LicenseClientService($this->createStub(AppSettingsRepositoryInterface::class), ['base_url' => '', 'api_key' => '']),
+            ),
+        );
+    }
+
+    private function exportController(): AdminUserExportController
+    {
+        return new AdminUserExportController(
+            new ViewRenderer(sys_get_temp_dir()),
+            $this->stores,
+            $this->shiftTypes,
+            $this->userRates,
+            new AuditLogger(),
+            $this->directory(),
+        );
+    }
+
+    private function rateController(): AdminUserRateController
+    {
+        return new AdminUserRateController(
+            $this->users,
+            $this->shiftTypes,
+            $this->storeUsers,
+            $this->userRates,
+            new AuditLogger(),
+            new PermissionService($this->roleAssignments, $this->roles),
+        );
     }
 
     public function testUsersRenders(): void
@@ -161,16 +207,16 @@ final class AdminUserControllerTest extends TestCase
 
         $this->users->method('findAll')->willReturn([
             ['id' => 5, 'employee_code' => 'E005', 'last_name' => 'Dupont', 'first_name' => 'Jean',
-             'display_name' => 'Jean Dupont', 'email' => 'jean@test.com', 'phone' => '0102030405',
-             'mobile_phone' => '0601020304', 'postal_code' => '75001', 'address' => 'Rue X',
-             'is_admin' => false, 'is_active' => 1, 'deleted_at' => null],
+                'display_name' => 'Jean Dupont', 'email' => 'jean@test.com', 'phone' => '0102030405',
+                'mobile_phone' => '0601020304', 'postal_code' => '75001', 'address' => 'Rue X',
+                'is_admin' => false, 'is_active' => 1, 'deleted_at' => null],
         ]);
         $this->stores->method('findAll')->willReturn([['id' => 1, 'name' => 'Store A']]);
         $this->storeUsers->expects($this->atLeastOnce())->method('findByUser')->with(5)->willReturn([['store_id' => 1]]);
         $this->userRates->expects($this->atLeastOnce())->method('findByUser')->with(5)->willReturn([['shift_type_id' => 2, 'hourly_rate' => 1200]]);
         $this->shiftTypes->method('findAll')->willReturn([['id' => 2, 'name' => 'Salle']]);
 
-        $response = $this->controller()->exportUsersJson($req);
+        $response = $this->exportController()->exportUsersJson($req);
         $this->assertSame(200, $response->status());
 
         $data = json_decode($response->body(), true)['data'];
@@ -202,7 +248,7 @@ final class AdminUserControllerTest extends TestCase
         $this->userRates->method('findByUser')->willReturn([]);
         $this->shiftTypes->method('findAll')->willReturn([]);
 
-        $response = $this->controller()->exportUsersJson($req);
+        $response = $this->exportController()->exportUsersJson($req);
         $data = json_decode($response->body(), true)['data'];
 
         $this->assertCount(1, $data);
@@ -221,7 +267,7 @@ final class AdminUserControllerTest extends TestCase
         $this->stores->method('findAll')->willReturn([]);
         $this->shiftTypes->method('findAll')->willReturn([]);
 
-        $response = $this->controller()->exportUsersPdf($req);
+        $response = $this->exportController()->exportUsersPdf($req);
 
         $this->assertSame(200, $response->status());
         $this->assertStringNotContainsString('%PDF', $response->body());
@@ -239,7 +285,7 @@ final class AdminUserControllerTest extends TestCase
         $this->stores->method('findAll')->willReturn([]);
         $this->shiftTypes->method('findAll')->willReturn([]);
 
-        $response = $this->controller()->exportUsersPdfDownload($req);
+        $response = $this->exportController()->exportUsersPdfDownload($req);
 
         $this->assertSame(200, $response->status());
         $this->assertStringStartsWith('%PDF', $response->body());
@@ -307,7 +353,7 @@ final class AdminUserControllerTest extends TestCase
 
         $this->users->method('save')->willReturn(['id' => 7, 'display_name' => 'John Doe']);
 
-        $response = $this->controller()->quickCreateUser($req);
+        $response = $this->createController()->quickCreateUser($req);
 
         $this->assertSame(200, $response->status());
         $data = json_decode($response->body(), true);
@@ -328,7 +374,7 @@ final class AdminUserControllerTest extends TestCase
         ]);
         $this->users->expects($this->never())->method('save');
 
-        $response = $this->controller()->quickCreateUser($req);
+        $response = $this->createController()->quickCreateUser($req);
 
         $this->assertSame(403, $response->status());
         $data = json_decode($response->body(), true);
@@ -343,7 +389,7 @@ final class AdminUserControllerTest extends TestCase
             'display_name' => '',
         ]);
 
-        $response = $this->controller()->quickCreateUser($req);
+        $response = $this->createController()->quickCreateUser($req);
 
         $this->assertSame(422, $response->status());
         $data = json_decode($response->body(), true);
@@ -362,7 +408,7 @@ final class AdminUserControllerTest extends TestCase
         ]);
         $this->users->expects($this->never())->method('save');
 
-        $response = $this->controller()->quickCreateUser($req);
+        $response = $this->createController()->quickCreateUser($req);
 
         $this->assertSame(422, $response->status());
         $data = json_decode($response->body(), true);
@@ -389,7 +435,7 @@ final class AdminUserControllerTest extends TestCase
             return $d + ['id' => 8];
         });
 
-        $this->controller()->quickCreateUser($req);
+        $this->createController()->quickCreateUser($req);
 
         $this->assertNotNull($captured);
         $this->assertSame('Smith Jane', $captured['display_name']);
@@ -415,7 +461,7 @@ final class AdminUserControllerTest extends TestCase
             return $d + ['id' => 8];
         });
 
-        $this->controller()->quickCreateUser($req);
+        $this->createController()->quickCreateUser($req);
 
         $this->assertNotNull($captured);
         $this->assertStringEndsWith('@kintai.local', $captured['email']);
@@ -438,7 +484,7 @@ final class AdminUserControllerTest extends TestCase
 
         $this->users->expects($this->atLeastOnce())->method('findByEmployeeCode')->with('EMP001')->willReturn(['id' => 99]);
 
-        $response = $this->controller()->quickCreateUser($req);
+        $response = $this->createController()->quickCreateUser($req);
 
         $this->assertSame(409, $response->status());
         $data = json_decode($response->body(), true);
@@ -468,7 +514,7 @@ final class AdminUserControllerTest extends TestCase
         $this->users->expects($this->atLeastOnce())->method('findByEmail')->with('existing@example.com')->willReturn(['id' => 99]);
         $this->users->expects($this->never())->method('save');
 
-        $response = $this->controller()->quickCreateUser($req);
+        $response = $this->createController()->quickCreateUser($req);
 
         $this->assertSame(409, $response->status());
         $data = json_decode($response->body(), true);
@@ -495,7 +541,7 @@ final class AdminUserControllerTest extends TestCase
             return $d + ['id' => 9];
         });
 
-        $this->controller()->quickCreateUser($req);
+        $this->createController()->quickCreateUser($req);
 
         $this->assertNotNull($captured);
         $this->assertStringStartsWith('$2y$', $captured['password_hash']);
@@ -528,7 +574,7 @@ final class AdminUserControllerTest extends TestCase
             return $d;
         });
 
-        $this->controller()->quickCreateUser($req);
+        $this->createController()->quickCreateUser($req);
 
         $this->assertNotNull($capturedStoreUser);
         $this->assertSame(3, $capturedStoreUser['store_id']);
@@ -564,7 +610,7 @@ final class AdminUserControllerTest extends TestCase
         $this->roleAssignments->method('findByUser')->willReturn([]);
         $this->roleAssignments->expects($this->once())->method('assign')->with(10, 2, 'store', 3);
 
-        $this->controller()->quickCreateUser($req);
+        $this->createController()->quickCreateUser($req);
     }
 
     /** Id de rôle absent/invalide → repli sur le rôle par défaut (premier rôle sans permission). */
@@ -603,7 +649,7 @@ final class AdminUserControllerTest extends TestCase
             return $d;
         });
 
-        $this->controller()->quickCreateUser($req);
+        $this->createController()->quickCreateUser($req);
 
         $this->assertNotNull($capturedStoreUser);
     }
@@ -631,7 +677,7 @@ final class AdminUserControllerTest extends TestCase
         $this->roleAssignments->method('findByUser')->willReturn([]);
         $this->roleAssignments->expects($this->once())->method('assign')->with(11, 1, 'global', null);
 
-        $this->controller()->quickCreateUser($req);
+        $this->createController()->quickCreateUser($req);
     }
 
     /**
@@ -660,7 +706,7 @@ final class AdminUserControllerTest extends TestCase
         $this->roles->expects($this->atLeastOnce())->method('findBySlug')->with('owner')->willReturn(['id' => 1]);
         $this->roleAssignments->expects($this->never())->method('assign');
 
-        $this->controller()->quickCreateUser($req);
+        $this->createController()->quickCreateUser($req);
     }
 
     // -------------------------------------------------------------------------
@@ -703,7 +749,7 @@ final class AdminUserControllerTest extends TestCase
         // rejette les rôles système) ne doit pas être sollicitée pour ce cas.
         $this->storeUsers->expects($this->once())->method('save')->willReturnCallback(fn(array $d) => $d);
 
-        $this->controller()->storeUser($req);
+        $this->createController()->storeUser($req);
 
         $this->assertNotNull($captured);
     }
@@ -734,7 +780,7 @@ final class AdminUserControllerTest extends TestCase
         $this->users->method('save')->willReturn(['id' => 22, 'display_name' => 'Jane']);
         $this->roleAssignments->expects($this->never())->method('assign');
 
-        $this->controller()->storeUser($req);
+        $this->createController()->storeUser($req);
     }
 
     /** Rôle par store sélectionné (Manager) : comportement inchangé, juste renommé store_role_id -> role_id. */
@@ -767,7 +813,7 @@ final class AdminUserControllerTest extends TestCase
             return $d;
         });
 
-        $this->controller()->storeUser($req);
+        $this->createController()->storeUser($req);
 
         $this->assertNotNull($capturedStoreUser);
     }
@@ -792,7 +838,7 @@ final class AdminUserControllerTest extends TestCase
             return $d + ['id' => 22];
         });
 
-        $this->controller()->storeUser($req);
+        $this->createController()->storeUser($req);
 
         $this->assertSame('Doe John', $captured['display_name']);
     }
@@ -815,7 +861,7 @@ final class AdminUserControllerTest extends TestCase
         ]);
         $this->users->expects($this->never())->method('save');
 
-        $response = $this->controller()->storeUser($req);
+        $response = $this->createController()->storeUser($req);
 
         $this->assertSame(302, $response->status());
     }
@@ -831,7 +877,7 @@ final class AdminUserControllerTest extends TestCase
         $this->users->expects($this->atLeastOnce())->method('findByEmail')->with('existing@example.com')->willReturn(['id' => 99]);
         $this->users->expects($this->never())->method('save');
 
-        $response = $this->controller()->storeUser($req);
+        $response = $this->createController()->storeUser($req);
 
         $this->assertSame(302, $response->status());
     }
@@ -846,7 +892,7 @@ final class AdminUserControllerTest extends TestCase
         ]);
         $this->users->expects($this->never())->method('save');
 
-        $response = $this->controller()->storeUser($req);
+        $response = $this->createController()->storeUser($req);
 
         $this->assertSame(302, $response->status());
     }
@@ -863,7 +909,7 @@ final class AdminUserControllerTest extends TestCase
         ]);
         $this->users->expects($this->never())->method('save');
 
-        $response = $this->controller()->storeUser($req);
+        $response = $this->createController()->storeUser($req);
 
         $this->assertSame(302, $response->status());
     }
@@ -1175,7 +1221,7 @@ final class AdminUserControllerTest extends TestCase
         $this->userRates->expects($this->never())->method('save');
 
         $this->expectException(\kintai\Core\Exceptions\ForbiddenException::class);
-        $this->controller()->setUserRate($req);
+        $this->rateController()->setUserRate($req);
     }
 
     public function testSetUserRateAllowedWhenManagingOneOfTypeStores(): void
@@ -1193,9 +1239,9 @@ final class AdminUserControllerTest extends TestCase
         $req->setAttribute('managed_store_ids', [1]);
         $req->setRouteParams(['id' => '10']);
 
-        $this->userRates->expects($this->once())->method('save')->willReturnCallback(fn (array $d) => $d + ['id' => 1]);
+        $this->userRates->expects($this->once())->method('save')->willReturnCallback(fn(array $d) => $d + ['id' => 1]);
 
-        $response = $this->controller()->setUserRate($req);
+        $response = $this->rateController()->setUserRate($req);
 
         $this->assertSame(302, $response->status());
     }
@@ -1214,7 +1260,7 @@ final class AdminUserControllerTest extends TestCase
         $this->userRates->expects($this->never())->method('delete');
 
         $this->expectException(\kintai\Core\Exceptions\ForbiddenException::class);
-        $this->controller()->deleteUserRate($req);
+        $this->rateController()->deleteUserRate($req);
     }
 
     // -------------------------------------------------------------------------

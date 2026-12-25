@@ -21,7 +21,7 @@ use Illuminate\Database\Schema\Blueprint;
  * système "manager" (seedé) est basculé à 1 ici pour préserver son
  * comportement actuel sans action manuelle.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasColumn('roles', 'is_manager')) {

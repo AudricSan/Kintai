@@ -14,7 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
  * colonne). Même convention que role_permissions (clé composite, pas de
  * surrogate id : c'est un simple on/off, pas de métadonnée par affectation).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasTable('shift_type_stores')) {

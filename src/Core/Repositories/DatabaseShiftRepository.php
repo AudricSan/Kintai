@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-
 namespace kintai\Core\Repositories;
 
 use kintai\Core\Services\ShiftChangeNotifier;
@@ -161,7 +160,7 @@ final class DatabaseShiftRepository implements ShiftRepositoryInterface
             ->where('store_id', $storeId)
             ->where('deleted_at', '>=', $since)
             ->get()
-            ->map(fn (EloquentShiftDeletionLog $log) => [
+            ->map(fn(EloquentShiftDeletionLog $log) => [
                 'id'             => $log->shift_id,
                 'shift_type_id'  => $log->shift_type_id,
                 'shift_date'     => $log->shift_date,

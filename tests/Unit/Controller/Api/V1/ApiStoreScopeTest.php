@@ -121,7 +121,7 @@ final class ApiStoreScopeTest extends TestCase
         $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
         $this->shifts->expects($this->atLeastOnce())->method('findById')->with(9)->willReturn(['id' => 9, 'store_id' => self::STORE_B]);
         $this->shifts->expects($this->never())->method('save');
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $this->expectException(ForbiddenException::class);
         // Le client déclare son propre magasin dans le corps pour passer la porte du middleware.
@@ -133,7 +133,7 @@ final class ApiStoreScopeTest extends TestCase
         $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
         $this->shifts->expects($this->atLeastOnce())->method('findById')->with(9)->willReturn(['id' => 9, 'store_id' => self::STORE_B]);
         $this->shifts->expects($this->never())->method('delete');
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $this->expectException(ForbiddenException::class);
         $controller->destroy($this->request(self::MANAGER, ['id' => '9']));
@@ -144,7 +144,7 @@ final class ApiStoreScopeTest extends TestCase
         $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
         $this->shifts->expects($this->atLeastOnce())->method('findById')->with(3)->willReturn(['id' => 3, 'store_id' => self::STORE_A]);
         $this->shifts->expects($this->never())->method('save');
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $this->expectException(ForbiddenException::class);
         $controller->update($this->request(self::MANAGER, ['id' => '3'], ['store_id' => self::STORE_B]));
@@ -155,11 +155,44 @@ final class ApiStoreScopeTest extends TestCase
         $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
         $this->shifts->expects($this->atLeastOnce())->method('findById')->with(3)->willReturn(['id' => 3, 'store_id' => self::STORE_A]);
         $this->shifts->expects($this->once())->method('save')->willReturn(['id' => 3, 'store_id' => self::STORE_A]);
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $response = $controller->update($this->request(self::MANAGER, ['id' => '3'], ['notes' => 'x']));
 
         $this->assertSame(200, $response->status());
+    }
+
+    public function testAssigningSomeoneOutsideTheStoreMustBeForced(): void
+    {
+        $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
+        $this->shifts->expects($this->once())->method('save')
+            ->with($this->callback(fn(array $d): bool => !array_key_exists('force_availability', $d)))
+            ->willReturn(['id' => 50, 'store_id' => self::STORE_A]);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
+        $body = ['store_id' => self::STORE_A, 'user_id' => 77, 'shift_date' => '2026-10-20', 'start_time' => '09:00', 'end_time' => '17:00'];
+
+        $refused = $controller->store($this->request(self::MANAGER, [], $body));
+        $this->assertSame(409, $refused->status());
+        $this->assertSame('not_store_member', json_decode($refused->body(), true)['code']);
+        // Le manager ne doit rien apprendre sur une personne d'un autre magasin.
+        $this->assertStringNotContainsString('Personne', $refused->body());
+        $this->assertStringNotContainsString('personne@', $refused->body());
+
+        $this->assertSame(201, $controller->store($this->request(self::MANAGER, [], $body + ['force_availability' => true]))->status());
+    }
+
+    public function testAShiftCannotBeMovedOntoAnApprovedLeaveEvenForced(): void
+    {
+        \kintai\Tests\Support\FakeAbsenceProvider::register([['user_id' => 77, 'status' => 'approved', 'start_date' => '2026-10-20', 'end_date' => '2026-10-21']]);
+        $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
+        $this->shifts->method('findById')->willReturn(['id' => 3, 'store_id' => self::STORE_A, 'user_id' => 77, 'shift_date' => '2026-10-19', 'start_time' => '09:00', 'end_time' => '17:00']);
+        $this->shifts->expects($this->never())->method('save');
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
+
+        $response = $controller->update($this->request(self::MANAGER, ['id' => '3'], ['shift_date' => '2026-10-20', 'force_availability' => true]));
+        \kintai\Tests\Support\FakeAbsenceProvider::register([]);
+
+        $this->assertSame(409, $response->status());
     }
 
     public function testShiftCreationIgnoresIdFromBody(): void
@@ -168,7 +201,7 @@ final class ApiStoreScopeTest extends TestCase
         $this->shifts->expects($this->once())->method('save')
             ->with($this->callback(fn(array $d): bool => !array_key_exists('id', $d) && $d['store_id'] === self::STORE_A))
             ->willReturn(['id' => 50, 'store_id' => self::STORE_A]);
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $response = $controller->store($this->request(self::MANAGER, [], ['id' => 9, 'store_id' => self::STORE_A, 'shift_date' => '2026-10-20', 'start_time' => '09:00', 'end_time' => '17:00']));
 
@@ -179,7 +212,7 @@ final class ApiStoreScopeTest extends TestCase
     {
         $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
         $this->shifts->expects($this->never())->method('save');
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $this->expectException(ValidationException::class);
         $controller->store($this->request(self::MANAGER, [], ['note' => 'sans magasin']));
@@ -189,7 +222,7 @@ final class ApiStoreScopeTest extends TestCase
     {
         $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
         $this->shifts->expects($this->never())->method('save');
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $this->expectException(ForbiddenException::class);
         $controller->store($this->request(self::MANAGER, [], ['store_id' => self::STORE_B, 'shift_date' => '2026-10-20', 'start_time' => '09:00', 'end_time' => '17:00']));
@@ -202,7 +235,7 @@ final class ApiStoreScopeTest extends TestCase
             ['id' => 1, 'store_id' => self::STORE_A],
             ['id' => 2, 'store_id' => self::STORE_B],
         ]);
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $response = $controller->index($this->requestWithQuery(self::MANAGER, ['user_id' => '77']));
 
@@ -379,7 +412,7 @@ final class ApiStoreScopeTest extends TestCase
             $saved = $d;
             return $d + ['id' => 51];
         });
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $controller->store($this->request(self::MANAGER, [], [
             'store_id' => self::STORE_A, 'shift_date' => '2026-10-31', 'start_time' => '22:00', 'end_time' => '04:00',
@@ -405,7 +438,7 @@ final class ApiStoreScopeTest extends TestCase
             $saved = $d;
             return $d;
         });
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $controller->update($this->request(self::MANAGER, ['id' => '3'], ['end_time' => '18:30']));
 
@@ -431,7 +464,7 @@ final class ApiStoreScopeTest extends TestCase
     {
         $this->shifts = $this->createMock(ShiftRepositoryInterface::class);
         $this->shifts->expects($this->never())->method('save');
-        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions);
+        $controller = new ShiftController($this->shifts, new AuditLogger(), $this->permissions, $this->writer($this->shifts));
 
         $this->expectException(ValidationException::class);
         $controller->store($this->request(self::MANAGER, [], $body));
@@ -531,5 +564,18 @@ final class ApiStoreScopeTest extends TestCase
         $response = $this->userController()->update($this->request(self::MANAGER, ['id' => (string) self::MANAGER], ['phone' => '090-0000-0000']));
 
         $this->assertSame(200, $response->status());
+    }
+
+    private function writer(ShiftRepositoryInterface $shifts): \kintai\Core\Services\ShiftWriter
+    {
+        return new \kintai\Core\Services\ShiftWriter(
+            $shifts,
+            $this->createStub(\kintai\Core\Repositories\ShiftTypeRepositoryInterface::class),
+            $this->createStub(\kintai\Core\Repositories\StoreRepositoryInterface::class),
+            $this->createStub(\kintai\Core\Repositories\StoreUserRepositoryInterface::class),
+            $this->createConfiguredStub(\kintai\Core\Repositories\UserRepositoryInterface::class, ['findById' => ['id' => 77, 'display_name' => 'Personne', 'email' => 'personne@example.test']]),
+            new \kintai\Core\Services\AvailabilityGuard($this->createStub(\kintai\Core\Repositories\AvailabilityRepositoryInterface::class)),
+            $this->createStub(\kintai\Core\Services\NotificationService::class),
+        );
     }
 }

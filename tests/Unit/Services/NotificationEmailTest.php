@@ -99,7 +99,7 @@ final class NotificationEmailTest extends TestCase
 
     private function service(bool $configured = true, bool $withMailer = true): NotificationService
     {
-        $transport = new class($this) implements MailTransportInterface {
+        $transport = new class ($this) implements MailTransportInterface {
             public function __construct(private NotificationEmailTest $test) {}
 
             public function send(string $fromAddress, string $fromName, array $to, string $subject, string $htmlBody, array $attachmentPaths = [], array $extraHeaders = []): bool

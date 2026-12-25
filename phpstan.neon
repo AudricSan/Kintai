@@ -1,11 +1,26 @@
 parameters:
-    level: 0
+    level: 5
+    bootstrapFiles:
+        - scripts/phpstan/bootstrap.php
+    stubFiles:
+        - scripts/phpstan/Eloquent.stub
     paths:
         - src
     excludePaths:
         - src/UI/View
     treatPhpDocTypesAsCertain: false
+    # Les colonnes d'une table sont des attributs dynamiques du modèle.
+    universalObjectCratesClasses:
+        - Illuminate\Database\Eloquent\Model
     ignoreErrors:
+        # Absente quand la connexion échoue avant toute réponse HTTP, ce que PHPStan ne sait pas.
+        -
+            identifier: nullCoalesce.variable
+            message: '#^Variable \$http_response_header #'
+        # Utilisé par les bundles RH, à travers le contrat (src/Contract/surface.php).
+        -
+            identifier: trait.unused
+            path: src/UI/Controller/Web/Staff/HasStaffReportCrud.php
         # Le trait HasAdminAccess lit $this->stores / storeUsers / users, fournis par les contrôleurs qui l'utilisent ;
         # certains n'appellent pas les méthodes concernées et ne déclarent donc pas ces dépendances.
         -

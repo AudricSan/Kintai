@@ -15,7 +15,7 @@ use Illuminate\Database\Schema\Blueprint;
  * 2026_09_18_000001_seed_official_bundle_registry.php pour le registry
  * officiel Kintai, ajouté par défaut.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasTable('bundle_registries')) {

@@ -121,10 +121,12 @@ function formFields(string $form): array
 $failures = [];
 foreach ($accounts as [$email, $password]) {
     $jar = tempnam(sys_get_temp_dir(), 'crawl');
-    [, $page] = request($base . '/login', $jar);
+    [$status, $page] = request($base . '/login', $jar);
     if (!preg_match('/name="(_token|csrf_token|_csrf)"[^>]*value="([^"]+)"/', $page, $t)) {
-        fwrite(STDERR, "Jeton CSRF introuvable sur /login\n");
-        exit(1);
+        // Sans exit : la vraie cause est souvent une page précédente, listée à la fin (statut 0 = serveur arrêté).
+        $failures[] = "[$email] /login → $status (jeton CSRF introuvable)";
+        @unlink($jar);
+        continue;
     }
     request($base . '/login', $jar, [$t[1] => $t[2], 'login_mode' => 'email', 'email' => $email, 'password' => $password]);
 

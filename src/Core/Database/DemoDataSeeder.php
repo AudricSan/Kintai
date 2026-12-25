@@ -58,7 +58,7 @@ final class DemoDataSeeder
     public static function accounts(): array
     {
         return array_map(
-            static fn (array $p): array => ['name' => $p[0] . ' ' . $p[1], 'email' => $p[2], 'role' => $p[3]],
+            static fn(array $p): array => ['name' => $p[0] . ' ' . $p[1], 'email' => $p[2], 'role' => $p[3]],
             self::PEOPLE,
         );
     }
@@ -80,7 +80,7 @@ final class DemoDataSeeder
         $storeIds = [];
         foreach (self::STORES as $def) {
             $existing = Store::where('code', $def['code'])->first();
-            $storeIds[] = (int) ($existing?->id ?? Store::create([
+            $storeIds[] = (int) ($existing->id ?? Store::create([
                 'name' => $def['name'], 'code' => $def['code'], 'type' => 'store', 'currency' => 'JPY',
                 'timezone' => 'Asia/Tokyo', 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now,
             ])->id);

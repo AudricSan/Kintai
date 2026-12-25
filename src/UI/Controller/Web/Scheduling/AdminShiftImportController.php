@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace kintai\UI\Controller\Web\Scheduling;
 
 use kintai\UI\Controller\Web\HasAdminAccess;
-
 use kintai\Core\Repositories\ImportAliasRepositoryInterface;
 use kintai\Core\Repositories\ShiftRepositoryInterface;
 use kintai\Core\Repositories\ShiftTypeRepositoryInterface;
@@ -19,6 +18,9 @@ use kintai\Core\Services\RoleAssignmentSyncService;
 use kintai\UI\ViewRenderer;
 use kintai\Core\Services\ExcelShiftImport\ExcelShiftImportService;
 use kintai\Core\Services\ShiftWageCalculator;
+use kintai\Core\Services\ShiftWriter;
+use kintai\Core\Exceptions\ValidationException;
+use kintai\Core\Validation\ApiPayloadRules;
 
 final class AdminShiftImportController
 {
@@ -34,6 +36,7 @@ final class AdminShiftImportController
         private readonly AuditLogger $auditLogger,
         private readonly ImportAliasRepositoryInterface $importAliases,
         private readonly RoleAssignmentSyncService $roleSync,
+        private readonly ShiftWriter $writer,
     ) {}
 
     public function importShifts(Request $request): Response
@@ -135,10 +138,10 @@ final class AdminShiftImportController
             $end   = $e['end_time']   ?? '00:00';
             $cross = ($start !== $end && strtotime($end) !== false && strtotime($start) !== false && strtotime($end) <= strtotime($start)) ? 1 : 0;
 
-            if ($uid <= 0 || $date === '') continue;
+            if ($uid <= 0 || $date === '') { continue; }
 
             foreach ($this->shifts->findByUserAndDate($uid, $storeId, $date) as $ex) {
-                if (!empty($ex['deleted_at'])) continue;
+                if (!empty($ex['deleted_at'])) { continue; }
                 $exCross = (int) ($ex['cross_midnight'] ?? 0);
                 if (($ex['start_time'] ?? '') === $start && ($ex['end_time'] ?? '') === $end) {
                     $e['db_exact_match'] = true;
@@ -218,7 +221,7 @@ final class AdminShiftImportController
         foreach ($shifts as $s) {
             $uid  = (int) ($s['user_id'] ?? 0);
             $date = trim($s['date'] ?? '');
-            if ($uid <= 0 || !isset($assignableIds[$uid]) || $date === '') {
+            if ($uid <= 0 || !isset($assignableIds[$uid]) || self::normalized(['shift_date' => $date]) === null) {
                 if (($s['skip'] ?? '') !== '1') {
                     $skipped++;
                 }
@@ -237,14 +240,16 @@ final class AdminShiftImportController
             $date      = trim($s['date'] ?? '');
             $startTime = trim($s['start_time'] ?? '00:00');
             $endTime   = trim($s['end_time']   ?? '00:00');
-            if ($date === '') continue;
+            if ($date === '') { continue; }
 
-            $start    = strtotime($startTime);
-            $end      = strtotime($endTime);
-            $duration = (int) (($end - $start) / 60);
-            $cross    = 0;
-            if ($duration < 0) { $duration += 24 * 60; $cross = 1; }
-            $endsDate = $cross ? date('Y-m-d', strtotime($date . ' +1 day')) : $date;
+            // Heure illisible : ligne ignorée. Sa date reste couverte, pour ne pas supprimer le shift déjà enregistré ce jour-là.
+            $times = self::normalized(['start_time' => $startTime, 'end_time' => $endTime]);
+            if ($times === null) { $skipped++; continue; }
+            ['start_time' => $startTime, 'end_time' => $endTime] = $times;
+
+            $timing   = ApiPayloadRules::shiftTiming($date, $startTime, $endTime);
+            $duration = $timing['duration_minutes'];
+            $cross    = $timing['cross_midnight'];
 
             $pause      = ($pauseAfter > 0 && $duration >= $pauseAfter) ? $pauseDur : 0;
             $netMinutes = $duration - $pause;
@@ -257,7 +262,7 @@ final class AdminShiftImportController
             $tombstoneMatches = [];
             $toDeleteIds = [];
             foreach ($this->shifts->findByDate($storeId, $date) as $ex) {
-                if (!empty($ex['deleted_at'])) continue;
+                if (!empty($ex['deleted_at'])) { continue; }
                 if (($ex['start_time'] ?? '') === $startTime && ($ex['end_time'] ?? '') === $endTime) {
                     $existingUserId = (int) ($ex['user_id'] ?? 0);
                     if ($existingUserId === $userId) {
@@ -276,7 +281,7 @@ final class AdminShiftImportController
             if ($hasExact || count($tombstoneMatches) > 1) { $skipped++; continue; }
 
             foreach ($this->shifts->findByUserAndDate($userId, $storeId, $date) as $ex) {
-                if (!empty($ex['deleted_at'])) continue;
+                if (!empty($ex['deleted_at'])) { continue; }
                 $exCross = (int) ($ex['cross_midnight'] ?? 0);
                 if (($ex['start_time'] ?? '') === $startTime && ($ex['end_time'] ?? '') === $endTime) {
                     $hasExact = true;
@@ -294,25 +299,24 @@ final class AdminShiftImportController
                 'shift_date'       => $date,
                 'start_time'       => $startTime,
                 'end_time'         => $endTime,
-                'duration_minutes' => $duration,
                 'pause_minutes'    => $pause,
-                'cross_midnight'   => $cross,
-                'starts_at'        => $date . ' ' . $startTime . ':00',
-                'ends_at'          => $endsDate . ' ' . $endTime . ':00',
                 'estimated_salary' => $estimatedSalary > 0 ? $estimatedSalary : null,
                 'notes'            => null,
             ];
 
+            // Import silencieux : une notification par ligne inonderait les employés.
             if (count($tombstoneMatches) === 1) {
-                $record['id'] = (int) $tombstoneMatches[0]['id'];
+                $this->writer->update($tombstoneMatches[0], $record, notify: false);
                 $updated++;
-            } elseif (!empty($toDeleteIds)) {
+                continue;
+            }
+            if (!empty($toDeleteIds)) {
                 $updated++;
             } else {
                 $count++;
             }
 
-            $this->shifts->save($record);
+            $this->writer->create($record, notify: false);
         }
 
         $obsoleteDeleted = 0;
@@ -323,9 +327,9 @@ final class AdminShiftImportController
 
             foreach ($coveredDates as $uid => $datesMap) {
                 foreach ($this->shifts->findByUser($uid) as $ex) {
-                    if ((int) ($ex['store_id'] ?? 0) !== $storeId) continue;
+                    if ((int) ($ex['store_id'] ?? 0) !== $storeId) { continue; }
                     $exDate = $ex['shift_date'] ?? '';
-                    if ($exDate < $importMinDate || $exDate > $importMaxDate) continue;
+                    if ($exDate < $importMinDate || $exDate > $importMaxDate) { continue; }
                     if (!isset($datesMap[$exDate])) {
                         $this->shifts->delete((int) $ex['id']);
                         $obsoleteDeleted++;
@@ -344,6 +348,19 @@ final class AdminShiftImportController
             'deleted_obsolete' => $obsoleteDeleted,
         ], $storeId);
         return Response::redirect($this->base() . '/admin/shifts?success=imported&count=' . ($count + $updated));
+    }
+
+    /**
+     * @param array<string, mixed> $fields date ou heures d'une ligne importée
+     * @return array<string, mixed>|null null si l'une est illisible
+     */
+    private static function normalized(array $fields): ?array
+    {
+        try {
+            return ShiftWriter::normalize($fields);
+        } catch (ValidationException) {
+            return null;
+        }
     }
 
     /**
@@ -423,12 +440,12 @@ final class AdminShiftImportController
     {
         $nameIndex = [];
         foreach ($storeUsers as $u) {
-            if (!empty($u['deleted_at']) || (int) ($u['is_active'] ?? 1) !== 1) continue;
+            if (!empty($u['deleted_at']) || (int) ($u['is_active'] ?? 1) !== 1) { continue; }
             $uid     = (int) $u['id'];
             $full    = trim(($u['last_name'] ?? '') . ' ' . ($u['first_name'] ?? ''));
             $display = trim($u['display_name'] ?? '');
-            if ($full !== '')    $nameIndex[mb_strtolower($full)][]    = $uid;
-            if ($display !== '') $nameIndex[mb_strtolower($display)][] = $uid;
+            if ($full !== '') {    $nameIndex[mb_strtolower($full)][]    = $uid; }
+            if ($display !== '') { $nameIndex[mb_strtolower($display)][] = $uid; }
         }
 
         foreach ($entries as &$e) {
@@ -461,7 +478,7 @@ final class AdminShiftImportController
                 $currStart = $cur['start_time'];
                 $currEnd   = $cur['end_time'];
                 if ($currStart <= $prevEnd) {
-                    if ($currEnd > $prevEnd) $merged['end_time'] = $currEnd;
+                    if ($currEnd > $prevEnd) { $merged['end_time'] = $currEnd; }
                     $mergedHours = (float) $merged['hours'];
                     $curHours    = (float) $cur['hours'];
                     $merged['hours'] = ($currStart < $prevEnd) ? (string) max($mergedHours, $curHours) : (string) round($mergedHours + $curHours, 1);
@@ -481,27 +498,26 @@ final class AdminShiftImportController
         $tsEndA   = $crossA ? strtotime(date('Y-m-d', strtotime($dateA . ' +1 day')) . ' ' . $endA) : strtotime($dateA . ' ' . $endA);
         $tsStartB = strtotime($dateB . ' ' . $startB);
         $tsEndB   = $crossB ? strtotime(date('Y-m-d', strtotime($dateB . ' +1 day')) . ' ' . $endB) : strtotime($dateB . ' ' . $endB);
-        if ($tsStartA === false || $tsEndA === false || $tsStartB === false || $tsEndB === false) return false;
+        if ($tsStartA === false || $tsEndA === false || $tsStartB === false || $tsEndB === false) { return false; }
         return $tsStartA < $tsEndB && $tsStartB < $tsEndA;
     }
 
     private function pruneStoreUploads(string $dir, int $keep = 5): void
     {
         $files = glob($dir . 'Upload_*');
-        if ($files === false || count($files) <= $keep) return;
+        if ($files === false || count($files) <= $keep) { return; }
         usort($files, fn($a, $b) => filemtime($a) <=> filemtime($b));
-        foreach (array_slice($files, 0, count($files) - $keep) as $old) @unlink($old);
+        foreach (array_slice($files, 0, count($files) - $keep) as $old) { @unlink($old); }
     }
 
     private function saveImportAliases(int $storeId, array $shifts): void
     {
         foreach ($shifts as $s) {
-            if (($s['skip'] ?? '0') === '1') continue;
+            if (($s['skip'] ?? '0') === '1') { continue; }
             $name   = mb_strtolower(trim($s['staff_name'] ?? ''));
             $userId = (int) ($s['user_id'] ?? 0);
-            if ($name === '') continue;
-            if ($userId > 0) $this->importAliases->upsert($storeId, $name, $userId);
-            else $this->importAliases->deleteAlias($storeId, $name);
+            if ($name === '') { continue; }
+            if ($userId > 0) { $this->importAliases->upsert($storeId, $name, $userId); } else { $this->importAliases->deleteAlias($storeId, $name); }
         }
     }
 }

@@ -34,7 +34,7 @@ use Illuminate\Database\Schema\Blueprint;
  *   cache uniquement à l'import Excel, jamais relu (les calculs de paie
  *   recalculent ce détail à la volée via ShiftWageCalculator::costOf()).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     /** @var array<string, string[]> */
     private const DEAD_COLUMNS = [
         'users' => ['profile_image', 'email_verified_at', 'furigana'],
@@ -49,7 +49,7 @@ return new class($this->capsule) extends Migration {
     public function up(): void
     {
         foreach (self::DEAD_COLUMNS as $tableName => $columns) {
-            $toDrop = array_filter($columns, fn (string $c) => $this->schema()->hasColumn($tableName, $c));
+            $toDrop = array_filter($columns, fn(string $c) => $this->schema()->hasColumn($tableName, $c));
             if ($toDrop === []) {
                 continue;
             }

@@ -13,7 +13,7 @@ use kintai\Core\Database\Migration;
  * pas comme seed optionnel — voir 2026_07_14_000003_seed_default_roles.php
  * pour le même choix.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function isSeed(): bool
     {
         return true;

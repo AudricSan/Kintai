@@ -124,6 +124,7 @@ final class DatabaseRouteSlugRepository implements RouteSlugRepositoryInterface
         ];
     }
 
+    /** @return \Illuminate\Database\Eloquent\Builder<RouteSlug> */
     private function activeEntityQuery(string $type): \Illuminate\Database\Eloquent\Builder
     {
         $query = RouteSlug::where('entity_type', $type);

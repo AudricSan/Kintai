@@ -1,0 +1,37 @@
+<?php
+
+namespace Illuminate\Database\Query;
+
+// Déclarée ici parce qu'un stub ne connaît que les classes des stubs.
+class Builder
+{
+}
+
+namespace Illuminate\Database\Eloquent;
+
+/**
+ * Modèle::where(), ::create(), ::find()… passent par __callStatic() vers Builder : PHPStan l'apprend ici.
+ *
+ * @mixin \Illuminate\Database\Eloquent\Builder<static>
+ */
+abstract class Model
+{
+}
+
+/**
+ * Méthodes de Query\Builder appelées à travers __call(), qui renvoient le Builder du modèle et non celui de la requête.
+ * En ajouter une ici si PHPStan croit qu'une chaîne finit par renvoyer un stdClass au lieu d'un modèle.
+ *
+ * @template TModel of \Illuminate\Database\Eloquent\Model
+ *
+ * @method $this whereNull(string|array<string> $columns, string $boolean = 'and', bool $not = false)
+ * @method $this whereNotNull(string|array<string> $columns, string $boolean = 'and')
+ * @method $this whereIn(mixed $column, mixed $values, string $boolean = 'and', bool $not = false)
+ * @method $this whereBetween(mixed $column, iterable<mixed> $values, string $boolean = 'and', bool $not = false)
+ * @method $this orderBy(mixed $column, string $direction = 'asc')
+ *
+ * @mixin \Illuminate\Database\Query\Builder
+ */
+class Builder
+{
+}

@@ -53,7 +53,7 @@ final class ExtensionRegistry
     /** @var array<string, list<Action>>|null */
     private ?array $actions = null;
 
-    /** @var array<string, string>|null */
+    /** @var array<string, NotificationType>|null */
     private ?array $notificationTypes = null;
 
     /** @var array<string, list<class-string>>|null */
@@ -113,8 +113,8 @@ final class ExtensionRegistry
             $items[] = $item;
         }
 
-        usort($items, static fn(NavItem $a, NavItem $b): int =>
-            [array_search($a->section, NavItem::SECTIONS, true), $a->order, $a->key]
+        usort($items, static fn(NavItem $a, NavItem $b): int
+            => [array_search($a->section, NavItem::SECTIONS, true), $a->order, $a->key]
             <=> [array_search($b->section, NavItem::SECTIONS, true), $b->order, $b->key]);
 
         return $this->navigation = $items;

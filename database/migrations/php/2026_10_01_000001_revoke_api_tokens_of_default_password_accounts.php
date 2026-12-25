@@ -16,7 +16,7 @@ use kintai\Core\Database\Migration;
  * Un mot de passe court autre que « 0000 » ne peut pas être détecté depuis son hash : ces jetons-là restent
  * valides jusqu'au prochain changement de mot de passe (qui révoque tous les jetons de l'utilisateur).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $schema = $this->schema();

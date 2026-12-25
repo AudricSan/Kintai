@@ -14,7 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
  * désactivé) ou les lignes antérieures à ce schéma. Les instances existantes sont alignées par
  * 2026_10_19_000000_split_notifications_data.php.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasTable('notifications')) {

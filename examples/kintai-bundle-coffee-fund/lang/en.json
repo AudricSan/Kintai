@@ -1,0 +1,18 @@
+{
+    "bundle_coffee_fund": "Coffee fund",
+    "bundle_coffee_fund_desc": "Who put money in the coffee jar, and how much is left in each store.",
+    "coffee_fund": "Coffee fund",
+    "coffee_fund_add": "Add to the fund",
+    "coffee_fund_added": "Contribution added.",
+    "coffee_fund_amount": "Amount",
+    "coffee_fund_delete": "Delete",
+    "coffee_fund_delete_confirm": "Delete this contribution?",
+    "coffee_fund_deleted": "Contribution deleted.",
+    "coffee_fund_empty": "No contribution yet.",
+    "coffee_fund_invalid": "Choose a store and enter an amount above zero.",
+    "coffee_fund_not_found": "This contribution no longer exists.",
+    "coffee_fund_note": "Note",
+    "coffee_fund_store": "Store",
+    "coffee_fund_title": "Coffee fund",
+    "perm_category_coffee_fund": "Coffee fund"
+}

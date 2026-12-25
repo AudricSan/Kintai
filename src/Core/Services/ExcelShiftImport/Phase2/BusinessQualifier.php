@@ -67,7 +67,7 @@ final class BusinessQualifier
 
         return new QualifiedSegmentDTO($segment, $type, $score, $reason, [
             'is_white'      => false,
-            'has_valid_name'=> $hasName,
+            'has_valid_name' => $hasName,
             'has_color'     => true,
         ]);
     }
@@ -75,10 +75,10 @@ final class BusinessQualifier
     private function hasValidName(SegmentDTO $segment): bool
     {
         $name = $segment->employeeName;
-        if ($name === null || trim($name) === '') return false;
+        if ($name === null || trim($name) === '') { return false; }
         $t = trim($name);
-        if (preg_match('/^\d+$/', $t)) return false;
-        if (mb_strlen($t) <= 1)        return false;
+        if (preg_match('/^\d+$/', $t)) { return false; }
+        if (mb_strlen($t) <= 1) {        return false; }
         return true;
     }
 }

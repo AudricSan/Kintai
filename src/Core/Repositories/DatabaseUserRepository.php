@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\RouteSlug;
 use kintai\Domain\Eloquent\User as EloquentUser;
 
@@ -19,8 +19,13 @@ final class DatabaseUserRepository implements UserRepositoryInterface
      */
     public function findById(int $id): ?array
     {
-        $user = EloquentUser::find($id);
-        return $user ? $user->toArray() : null;
+        return ReadMemo::grouped(
+            'users.id',
+            $id,
+            static fn(): ?array => EloquentUser::find($id)?->toArray(),
+            static fn(): array => array_column(EloquentUser::all()->toArray(), null, 'id'),
+            null
+        );
     }
 
     /**
@@ -46,7 +51,7 @@ final class DatabaseUserRepository implements UserRepositoryInterface
      */
     public function findAll(): array
     {
-        return EloquentUser::all()->toArray();
+        return ReadMemo::remember('users.all', static fn(): array => EloquentUser::all()->toArray());
     }
 
     /**
@@ -85,7 +90,7 @@ final class DatabaseUserRepository implements UserRepositoryInterface
             $user = EloquentUser::create($userData);
             $this->recordEmployeeCodeChange((int) $user->id, null, $user->employee_code);
         }
-        
+
         return $user->toArray();
     }
 

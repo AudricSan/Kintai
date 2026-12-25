@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\UserNavPref as EloquentUserNavPref;
 
 final class DatabaseUserNavPrefsRepository implements UserNavPrefsRepositoryInterface
@@ -11,7 +12,7 @@ final class DatabaseUserNavPrefsRepository implements UserNavPrefsRepositoryInte
 
     public function getHidden(int $userId): array
     {
-        $record = EloquentUserNavPref::where('user_id', $userId)->first();
+        $record = $this->record($userId);
         if ($record === null) {
             return [];
         }
@@ -30,7 +31,7 @@ final class DatabaseUserNavPrefsRepository implements UserNavPrefsRepositoryInte
 
     public function getSectionOrder(int $userId): array
     {
-        $record = EloquentUserNavPref::where('user_id', $userId)->first();
+        $record = $this->record($userId);
         if ($record === null || empty($record['section_order'])) {
             return [];
         }
@@ -49,7 +50,7 @@ final class DatabaseUserNavPrefsRepository implements UserNavPrefsRepositoryInte
 
     public function getBottomNavItems(int $userId): array
     {
-        $record = EloquentUserNavPref::where('user_id', $userId)->first();
+        $record = $this->record($userId);
         if ($record === null || empty($record['bottom_nav_items'])) {
             return [];
         }
@@ -64,5 +65,10 @@ final class DatabaseUserNavPrefsRepository implements UserNavPrefsRepositoryInte
             'updated_at'       => date('Y-m-d H:i:s'),
         ];
         EloquentUserNavPref::updateOrCreate(['user_id' => $userId], $data);
+    }
+
+    private function record(int $userId): ?EloquentUserNavPref
+    {
+        return ReadMemo::remember("user_nav_prefs.$userId", static fn(): ?EloquentUserNavPref => EloquentUserNavPref::where('user_id', $userId)->first());
     }
 }

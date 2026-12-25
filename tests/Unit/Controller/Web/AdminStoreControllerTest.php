@@ -44,7 +44,7 @@ final class AdminStoreControllerTest extends TestCase
         $this->ensureViewFile('staff.stores-form');
         $this->ensureViewFile('staff.employee-stats');
         $this->ensureViewFile('layout.app');
-        
+
         $this->stores = $this->createStub(StoreRepositoryInterface::class);
         $this->storeUsers = $this->createStub(StoreUserRepositoryInterface::class);
         $this->users = $this->createStub(UserRepositoryInterface::class);

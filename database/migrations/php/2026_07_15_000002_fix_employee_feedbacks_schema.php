@@ -15,7 +15,7 @@ use Illuminate\Database\Schema\Blueprint;
  * pour un feedback anonyme, ce qui aurait aussi fait échouer ce cas précis. Corrige le schéma pour
  * refléter les colonnes et contraintes réellement utilisées.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('employee_feedbacks', 'category')) {

@@ -56,7 +56,7 @@ final class StoreStatsServiceProfitabilityTest extends TestCase
     /** Ventes fournies par un bundle actif (comme daily-report), en valeurs du jour. */
     private function salesOf(array $days): Sales
     {
-        $provider = new class($days) implements SalesProvider {
+        $provider = new class ($days) implements SalesProvider {
             public function __construct(private readonly array $days) {}
 
             public function dailySales(int $storeId, string $from, string $to, ?array $statuses = null): array
@@ -64,7 +64,7 @@ final class StoreStatsServiceProfitabilityTest extends TestCase
                 return $this->days;
             }
         };
-        $bundle = new class($provider) extends Bundle {
+        $bundle = new class ($provider) extends Bundle {
             public function __construct(private readonly SalesProvider $provider) {}
 
             public function getName(): string

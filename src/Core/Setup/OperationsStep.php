@@ -53,7 +53,7 @@ final class OperationsStep implements SetupStepInterface
         return [];
     }
 
-    public function summary(): ?string
+    public function summary(): string
     {
         return ($this->settings->backupAutoEnabled() ? 'backup ✓' : 'backup ✗') . ' · ' . $this->settings->updateChannel();
     }

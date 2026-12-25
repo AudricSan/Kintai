@@ -45,7 +45,7 @@ final class RouteSlugsTest extends TestCase
     /** Rejoue la migration (idempotente) après avoir inséré des magasins, comme sur une instance existante. */
     private function rerunMigration(): void
     {
-        $loader = new class($this->capsule) {
+        $loader = new class ($this->capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object

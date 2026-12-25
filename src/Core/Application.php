@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace kintai\Core;
 
+use Illuminate\Database\Capsule\Manager as Capsule;
+use kintai\Core\Database\ReadMemo;
+use kintai\Core\Exceptions\ForbiddenException;
 use kintai\Core\Exceptions\HttpException;
 use kintai\Core\Exceptions\MethodNotAllowedException;
 use kintai\Core\Exceptions\NotFoundException;
@@ -150,6 +153,7 @@ final class Application
     {
         $request = new Request();
         $this->container->instance(Request::class, $request);
+        ReadMemo::start($this->container->make(Capsule::class)->getConnection());
         $startedAt = microtime(true);
 
         try {
@@ -160,6 +164,7 @@ final class Application
 
         $this->logAccess($request, $response, $startedAt);
 
+        ReadMemo::stop();
         $response->send();
     }
 
@@ -220,6 +225,13 @@ final class Application
     {
         $resolveAndRun = function (Request $request): Response {
             [$route, $params] = $this->router->dispatch($request->method(), $request->uri());
+
+            // Permission déclarée mais jamais vérifiée (middlewares oubliés, surtout dans un bundle) : refusée à tous,
+            // Owner compris, pour que l'oubli se voie dès le développement au lieu de laisser la page ouverte.
+            if ($route->hasUnenforcedPermission()) {
+                Log::error('route_permission_not_enforced', ['route' => $route->method . ' ' . $route->pattern]);
+                throw new ForbiddenException(__('error_route_permission_not_enforced'));
+            }
 
             // Paramètres typés traduits en identifiants AVANT les middlewares de route (les contrôles d'accès les
             // lisent), mais la 301 ou la 404 qui en découle n'est rendue qu'APRÈS eux : un visiteur non connecté ou

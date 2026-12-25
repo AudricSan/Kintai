@@ -11,7 +11,7 @@ use kintai\Core\Database\Migration;
  * actuel — exécutée avant que 2026_08_04_000003 ne supprime cette colonne.
  * Idempotente (insertOrIgnore sur la clé composite).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $conn = $this->capsule->getConnection();

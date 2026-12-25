@@ -34,7 +34,7 @@ final class ShiftTypeController
         $items = $storeId !== null
             ? $this->shiftTypes->findByStore((int) $storeId)
             : $this->shiftTypes->findAll();
-        $items = array_map(fn ($t) => $this->withStoreIds($t), $items);
+        $items = array_map(fn($t) => $this->withStoreIds($t), $items);
 
         // Un type est visible s'il est rattaché à un magasin sur lequel l'appelant a shifts.view.
         if (!$this->permissions->hasUnrestrictedGrant($authUser, 'shifts.view')) {
@@ -183,7 +183,7 @@ final class ShiftTypeController
         if (isset($data['store_ids']) && is_array($data['store_ids'])) {
             return array_values(array_unique(array_map('intval', $data['store_ids'])));
         }
-        if (isset($data['store_id']) && $data['store_id'] !== '' && $data['store_id'] !== null) {
+        if (isset($data['store_id']) && $data['store_id'] !== '') {
             return [(int) $data['store_id']];
         }
         return [];

@@ -73,7 +73,7 @@ final class VersionConstraint
         if (preg_match('/^(\^|~|>=|<=|>|<|=)?v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/', $term, $m) !== 1) {
             return null;
         }
-        $op = $m[1] ?? '';
+        $op = $m[1];
         [$major, $minor, $patch] = [(int) $m[2], (int) ($m[3] ?? 0), (int) ($m[4] ?? 0)];
         $hasMinor = ($m[3] ?? '') !== '';
         $hasPatch = ($m[4] ?? '') !== '';

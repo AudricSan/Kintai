@@ -10,7 +10,7 @@ use kintai\Core\Services\Log;
 /**
  * Récupère et valide le fichier de listing (registry.json) d'un registry de
  * bundles. Volontairement un simple GET HTTP sur un fichier statique, jamais
- * un clone du dépôt du registry — voir docs/architecture.md "Modular Bundles".
+ * un clone du dépôt du registry — voir la page « Architecture » du wiki, « Bundles ».
  */
 final class BundleRegistryClient
 {
@@ -22,8 +22,7 @@ final class BundleRegistryClient
     public function __construct(
         private readonly ?\Closure $fetcher = null,
         private readonly HttpFetcher $http = new HttpFetcher(),
-    ) {
-    }
+    ) {}
 
     public function fetchListing(string $url): ?BundleRegistryListing
     {

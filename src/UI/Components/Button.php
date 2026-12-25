@@ -25,21 +25,21 @@ final class Button implements ComponentInterface
         return new self($label);
     }
 
-    public function primary(): self    { $this->variant = 'primary'; return $this; }
-    public function ghost(): self      { $this->variant = 'ghost'; return $this; }
-    public function danger(): self     { $this->variant = 'danger'; return $this; }
-    public function success(): self    { $this->variant = 'success'; return $this; }
-    public function warning(): self    { $this->variant = 'warning'; return $this; }
-    public function secondary(): self  { $this->variant = 'secondary'; return $this; }
-    public function outline(): self    { $this->variant = 'outline'; return $this; }
+    public function primary(): self { $this->variant = 'primary'; return $this; }
+    public function ghost(): self { $this->variant = 'ghost'; return $this; }
+    public function danger(): self { $this->variant = 'danger'; return $this; }
+    public function success(): self { $this->variant = 'success'; return $this; }
+    public function warning(): self { $this->variant = 'warning'; return $this; }
+    public function secondary(): self { $this->variant = 'secondary'; return $this; }
+    public function outline(): self { $this->variant = 'outline'; return $this; }
 
-    public function sm(): self         { $this->size = 'sm'; return $this; }
-    public function lg(): self         { $this->size = 'lg'; return $this; }
-    public function xs(): self         { $this->size = 'xs'; return $this; }
-    public function full(): self       { $this->size = 'full'; return $this; }
+    public function sm(): self { $this->size = 'sm'; return $this; }
+    public function lg(): self { $this->size = 'lg'; return $this; }
+    public function xs(): self { $this->size = 'xs'; return $this; }
+    public function full(): self { $this->size = 'full'; return $this; }
 
-    public function link(string $url): self    { $this->href = $url; return $this; }
-    public function submit(): self             { $this->type = 'submit'; return $this; }
+    public function link(string $url): self { $this->href = $url; return $this; }
+    public function submit(): self { $this->type = 'submit'; return $this; }
     public function disabled(bool $v = true): self { $this->disabled = $v; return $this; }
 
     public function render(): string

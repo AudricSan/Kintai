@@ -24,8 +24,7 @@ final class PublicUrlResolver
     public function __construct(
         private readonly AppSettingsService $settings,
         private readonly ?string $envUrl = null,
-    ) {
-    }
+    ) {}
 
     /** URL publique normalisée (sans « / » final), ou null si aucune n'est configurée ou valide. */
     public function resolve(): ?string

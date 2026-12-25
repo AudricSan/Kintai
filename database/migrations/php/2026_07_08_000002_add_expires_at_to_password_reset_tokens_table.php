@@ -12,7 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
  * et deleteExpired() en dépendent — la création d'un token de réinitialisation plantait
  * avec "no such column: expires_at" sur une vraie base.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasColumn('password_reset_tokens', 'expires_at')) {

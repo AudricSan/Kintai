@@ -117,9 +117,9 @@ final class PermissionMapsTest extends TestCase
             $this->assertNotNull($route->name, 'Route sans nom sous PermissionMiddleware : ' . $route->pattern);
             $this->assertNotNull(
                 $route->permission,
-                "Route '{$route->name}' passe par PermissionMiddleware mais ne déclare pas de " .
-                "paramètre permission: (une clé de PermissionCatalog, ou 'public' si l'absence " .
-                'est volontaire).'
+                "Route '{$route->name}' passe par PermissionMiddleware mais ne déclare pas de "
+                . "paramètre permission: (une clé de PermissionCatalog, ou 'public' si l'absence "
+                . 'est volontaire).'
             );
         }
     }
@@ -133,9 +133,9 @@ final class PermissionMapsTest extends TestCase
             $this->assertNotNull($route->name, 'Route sans nom sous ApiPermissionMiddleware : ' . $route->pattern);
             $this->assertNotNull(
                 $route->permission,
-                "Route '{$route->name}' passe par ApiPermissionMiddleware mais ne déclare pas de " .
-                "paramètre permission: (une clé de PermissionCatalog, ou 'public' si l'absence " .
-                'est volontaire).'
+                "Route '{$route->name}' passe par ApiPermissionMiddleware mais ne déclare pas de "
+                . "paramètre permission: (une clé de PermissionCatalog, ou 'public' si l'absence "
+                . 'est volontaire).'
             );
         }
     }

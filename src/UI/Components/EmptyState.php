@@ -21,7 +21,7 @@ final class EmptyState implements ComponentInterface
         return new self($message);
     }
 
-    public function icon(string $icon): self       { $this->icon = $icon; return $this; }
+    public function icon(string $icon): self { $this->icon = $icon; return $this; }
 
     public function render(): string
     {

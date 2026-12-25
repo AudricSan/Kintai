@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Repositories;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Domain\Eloquent\AppSetting as EloquentAppSetting;
 
 final class DatabaseAppSettingsRepository implements AppSettingsRepositoryInterface
@@ -11,18 +12,18 @@ final class DatabaseAppSettingsRepository implements AppSettingsRepositoryInterf
 
     public function all(): array
     {
-        $rows = EloquentAppSetting::all();
-        $map = [];
-        foreach ($rows as $row) {
-            $map[$row['key']] = $row['value'];
-        }
-        return $map;
+        return ReadMemo::remember('app_settings.all', static function (): array {
+            $map = [];
+            foreach (EloquentAppSetting::all() as $row) {
+                $map[$row['key']] = $row['value'];
+            }
+            return $map;
+        });
     }
 
     public function get(string $key): ?string
     {
-        $record = EloquentAppSetting::find($key);
-        return $record ? $record->value : null;
+        return ReadMemo::remember("app_settings.$key", static fn(): ?string => EloquentAppSetting::find($key)?->value);
     }
 
     public function set(string $key, string $value): void

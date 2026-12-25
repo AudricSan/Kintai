@@ -12,7 +12,7 @@ use kintai\Core\Extension\Navigation;
  * déjà enregistrés sous les anciennes clés (gérant : team, requests ; employé : my_planning, timeclock, my_timeoff)
  * sont convertis pour que la barre de chacun reste la même.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $schema = $this->schema();

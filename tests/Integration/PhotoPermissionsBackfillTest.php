@@ -42,7 +42,7 @@ final class PhotoPermissionsBackfillTest extends TestCase
     private function reRunBackfillMigration(Capsule $capsule): void
     {
         $file = dirname(__DIR__, 2) . '/database/migrations/php/2026_09_09_000000_grant_photo_permissions_to_existing_roles.php';
-        $loader = new class($capsule) {
+        $loader = new class ($capsule) {
             public Capsule $capsule;
             public function __construct(Capsule $capsule) { $this->capsule = $capsule; }
             public function load(string $file): Migration

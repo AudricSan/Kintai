@@ -64,7 +64,7 @@ final class MailTestController
             $smtp      = $config['smtp'] ?? [];
             $transport = new SmtpTransport(
                 host:       (string) ($smtp['host']       ?? 'localhost'),
-                port:       (int)    ($smtp['port']       ?? 587),
+                port:       (int) ($smtp['port']       ?? 587),
                 username:   (string) ($smtp['username']   ?? ''),
                 password:   (string) ($smtp['password']   ?? ''),
                 encryption: (string) ($smtp['encryption'] ?? 'tls'),
@@ -103,8 +103,8 @@ final class MailTestController
     private function phpIniInfo(): array
     {
         return [
-            'SMTP'          => ini_get('SMTP')          ?: __('not_defined'),
-            'smtp_port'     => ini_get('smtp_port')     ?: __('not_defined'),
+            'SMTP'          => ini_get('SMTP') ?: __('not_defined'),
+            'smtp_port'     => ini_get('smtp_port') ?: __('not_defined'),
             'sendmail_path' => ini_get('sendmail_path') ?: __('not_defined'),
         ];
     }

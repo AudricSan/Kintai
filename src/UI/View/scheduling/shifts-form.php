@@ -13,9 +13,8 @@ use kintai\UI\Components\Flash;
  */
 
 $redirect_to = trim($redirect_to ?? '');
-// Employé non disponible ce jour-là (avertissement, jamais un blocage) : encadré rouge, Annuler en action principale.
-$availability_conflict = $availability_conflict ?? null;
-$availability_message  = $availability_message ?? '';
+// Employé non disponible ou hors du magasin (avertissement, jamais un blocage) : encadré rouge, Annuler en action principale.
+$shift_warning = $shift_warning ?? null;
 $action = $mode === 'edit'
     ? $BASE_URL . '/admin/shifts/' . (int) $shift['id'] . '/edit'
     : route_url('admin.shifts.create');
@@ -43,14 +42,14 @@ ob_start();
     <?php if ($redirect_to !== ''): ?>
         <input type="hidden" name="redirect_to" value="<?= htmlspecialchars($redirect_to) ?>">
     <?php endif; ?>
-    <?php if ($availability_conflict !== null): ?>
+    <?php if ($shift_warning !== null): ?>
         <div class="alert alert--danger availability-warning" role="alert">
             <strong><?= htmlspecialchars(__('shift_availability_title')) ?></strong>
-            <p><?= htmlspecialchars($availability_message) ?></p>
+            <p><?= htmlspecialchars($shift_warning) ?></p>
         </div>
     <?php endif; ?>
     <?php include __DIR__ . '/../_partials/_form-shift.php'; ?>
-    <?php if ($availability_conflict !== null): ?>
+    <?php if ($shift_warning !== null): ?>
     <div class="form-actions">
         <a href="<?= back_url(route_url('admin.shifts')) ?>" class="btn btn--primary"><?= __('cancel') ?></a>
         <?= Button::make(__('shift_availability_force'))->ghost()->submit()->attrs(['name' => 'force_availability', 'value' => '1'])->render() ?>

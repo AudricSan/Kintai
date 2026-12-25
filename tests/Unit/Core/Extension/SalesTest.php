@@ -57,7 +57,7 @@ final class SalesTest extends TestCase
     /** @param list<DailySales> $days */
     private static function provider(array $days, array &$calls = []): SalesProvider
     {
-        return new class($days, $calls) implements SalesProvider {
+        return new class ($days, $calls) implements SalesProvider {
             public function __construct(private readonly array $days, private array &$calls) {}
 
             public function dailySales(int $storeId, string $from, string $to, ?array $statuses = null): array

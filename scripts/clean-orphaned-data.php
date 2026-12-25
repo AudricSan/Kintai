@@ -117,7 +117,7 @@ foreach ($edges as $childTable => $foreignKeys) {
     }
 }
 
-$queue = array_keys(array_filter($inDegree, static fn (int $d): bool => $d === 0));
+$queue = array_keys(array_filter($inDegree, static fn(int $d): bool => $d === 0));
 sort($queue);
 $order = [];
 while ($queue !== []) {

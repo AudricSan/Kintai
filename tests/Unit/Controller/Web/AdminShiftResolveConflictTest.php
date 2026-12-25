@@ -4,23 +4,19 @@ declare(strict_types=1);
 
 namespace kintai\Tests\Unit\Controller\Web;
 
-use kintai\Core\Auth\PermissionService;
 use kintai\Core\Exceptions\ForbiddenException;
 use kintai\Core\Repositories\AvailabilityRepositoryInterface;
-use kintai\Core\Repositories\RoleAssignmentRepositoryInterface;
-use kintai\Core\Repositories\RoleRepositoryInterface;
 use kintai\Core\Repositories\ShiftRepositoryInterface;
 use kintai\Core\Repositories\ShiftTypeRepositoryInterface;
 use kintai\Core\Repositories\StoreRepositoryInterface;
 use kintai\Core\Repositories\StoreUserRepositoryInterface;
 use kintai\Core\Repositories\UserRepositoryInterface;
-use kintai\Core\Repositories\UserShiftTypeRateRepositoryInterface;
 use kintai\Core\Request;
 use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\AvailabilityGuard;
 use kintai\Core\Services\NotificationService;
-use kintai\Core\Services\ShiftServiceInterface;
-use kintai\UI\Controller\Web\Scheduling\AdminShiftController;
+use kintai\Core\Services\ShiftWriter;
+use kintai\UI\Controller\Web\Scheduling\AdminShiftConflictController;
 use kintai\UI\ViewRenderer;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -34,7 +30,7 @@ final class AdminShiftResolveConflictTest extends TestCase
 {
     private ShiftRepositoryInterface&MockObject $shifts;
     private NotificationService&MockObject $notifs;
-    private AdminShiftController $controller;
+    private AdminShiftConflictController $controller;
 
     /** @var array<int, array<string, mixed>> */
     private array $rows = [
@@ -52,19 +48,22 @@ final class AdminShiftResolveConflictTest extends TestCase
         $this->notifs = $this->createMock(NotificationService::class);
         $this->shifts->method('findById')->willReturnCallback(fn(int $id) => $this->rows[$id] ?? null);
 
-        $this->controller = new AdminShiftController(
+        $this->controller = new AdminShiftConflictController(
             new ViewRenderer(sys_get_temp_dir()),
             $this->createStub(UserRepositoryInterface::class),
             $this->createStub(StoreRepositoryInterface::class),
             $this->shifts,
             $this->createStub(ShiftTypeRepositoryInterface::class),
-            $this->createStub(StoreUserRepositoryInterface::class),
-            $this->createStub(UserShiftTypeRateRepositoryInterface::class),
             new AuditLogger(),
-            $this->notifs,
-            $this->createStub(ShiftServiceInterface::class),
-            new PermissionService($this->createStub(RoleAssignmentRepositoryInterface::class), $this->createStub(RoleRepositoryInterface::class)),
-            new AvailabilityGuard($this->createStub(AvailabilityRepositoryInterface::class)),
+            new ShiftWriter(
+                $this->shifts,
+                $this->createStub(ShiftTypeRepositoryInterface::class),
+                $this->createStub(StoreRepositoryInterface::class),
+                $this->createStub(StoreUserRepositoryInterface::class),
+                $this->createStub(UserRepositoryInterface::class),
+                new AvailabilityGuard($this->createStub(AvailabilityRepositoryInterface::class)),
+                $this->notifs,
+            ),
         );
     }
 

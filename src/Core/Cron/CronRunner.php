@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kintai\Core\Cron;
 
+use kintai\Core\Database\ReadMemo;
 use kintai\Core\Exceptions\ForbiddenException;
 use kintai\Core\Exceptions\NotFoundException;
 use kintai\Core\Repositories\CronTokenRepositoryInterface;
@@ -93,6 +94,9 @@ final class CronRunner
         }
 
         $this->cronTokens->touchLastUsed((int) $record['id']);
+
+        // Une tâche peut durer : elle relit la base, comme en ligne de commande.
+        ReadMemo::stop();
 
         return $job->run($request);
     }

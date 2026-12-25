@@ -30,10 +30,10 @@ final class ColumnTimeCalculator
         $this->baseHour      = (int) ($settings['base_hour']       ?? 6);
         $this->minutesPerCol = (int) ($settings['minutes_per_col'] ?? 30);
 
-        if ($this->colStart < 1)                       $this->colStart = 1;
-        if ($this->colEnd   < $this->colStart)         $this->colEnd   = $this->colStart;
-        if ($this->baseHour < 0 || $this->baseHour > 23) $this->baseHour = 6;
-        if ($this->minutesPerCol < 1)                  $this->minutesPerCol = 30;
+        if ($this->colStart < 1) {                       $this->colStart = 1; }
+        if ($this->colEnd   < $this->colStart) {         $this->colEnd   = $this->colStart; }
+        if ($this->baseHour < 0 || $this->baseHour > 23) { $this->baseHour = 6; }
+        if ($this->minutesPerCol < 1) {                  $this->minutesPerCol = 30; }
     }
 
     public function calculateTime(int $colIndex): array
@@ -75,10 +75,10 @@ final class ColumnTimeCalculator
         ];
     }
 
-    public function getStartColumn(): int    { return $this->colStart; }
-    public function getEndColumn(): int      { return $this->colEnd; }
-    public function getMinutesPerCol(): int  { return $this->minutesPerCol; }
-    public function getBaseHour(): int       { return $this->baseHour; }
+    public function getStartColumn(): int { return $this->colStart; }
+    public function getEndColumn(): int { return $this->colEnd; }
+    public function getMinutesPerCol(): int { return $this->minutesPerCol; }
+    public function getBaseHour(): int { return $this->baseHour; }
 
     public function isValidColumn(int $colIndex): bool
     {

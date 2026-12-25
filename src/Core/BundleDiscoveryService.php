@@ -56,7 +56,7 @@ final class BundleDiscoveryService
     }
 
     /**
-     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string}>
+     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string}>
      *         Clé = slug retourné par Bundle::getName().
      */
     public function discover(): array
@@ -79,7 +79,7 @@ final class BundleDiscoveryService
     }
 
     /**
-     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string}>
+     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string}>
      */
     private function discoverLegacy(): array
     {
@@ -103,11 +103,10 @@ final class BundleDiscoveryService
             }
 
             $class = "kintai\\Bundles\\{$dirName}\\{$dirName}Bundle";
-            if (!class_exists($class) || !is_subclass_of($class, ContractBundle::class)) {
-                continue;
-            }
-
             try {
+                if (!class_exists($class) || !is_subclass_of($class, ContractBundle::class)) {
+                    continue;
+                }
                 /** @var ContractBundle $instance */
                 $instance = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
                 $manifest = $this->readManifest($this->bundlesDir . '/' . $dirName . '/bundle.json');
@@ -119,8 +118,9 @@ final class BundleDiscoveryService
                     // Même règle qu'un bundle installé : sans contrat déclaré et fourni, listé mais jamais chargé.
                     'incompatible' => $manifest === null ? __('bundle_contract_missing') : $manifest->incompatibilityReason($this->coreVersion()),
                 ];
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
                 // Un bundle tiers mal formé ne doit jamais faire planter le boot ou l'admin.
+                Log::error('bundle_failed_not_loaded', ['slug' => $dirName, 'error' => BundleManager::describeError($e)]);
                 continue;
             }
         }
@@ -129,7 +129,7 @@ final class BundleDiscoveryService
     }
 
     /**
-     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string}>
+     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string}>
      */
     private function discoverInstalled(): array
     {
@@ -155,11 +155,11 @@ final class BundleDiscoveryService
                 continue;
             }
 
-            if (!class_exists($manifest->entryClass) || !is_subclass_of($manifest->entryClass, ContractBundle::class)) {
-                continue;
-            }
-
             try {
+                // class_exists() charge le fichier : une erreur de syntaxe y est levée.
+                if (!class_exists($manifest->entryClass) || !is_subclass_of($manifest->entryClass, ContractBundle::class)) {
+                    continue;
+                }
                 /** @var ContractBundle $instance */
                 $instance = (new \ReflectionClass($manifest->entryClass))->newInstanceWithoutConstructor();
                 $discovered[$slug] = [
@@ -174,8 +174,18 @@ final class BundleDiscoveryService
                     // voie, jamais chargé (voir BundleServiceProvider). null = compatible.
                     'incompatible' => $manifest->incompatibilityReason($this->coreVersion()),
                 ];
-            } catch (\Throwable) {
-                continue;
+            } catch (\Throwable $e) {
+                // Listé avec la raison, jamais chargé : l'Owner voit ce qui ne va pas et peut le désactiver.
+                $error = BundleManager::describeError($e);
+                Log::error('bundle_failed_not_loaded', ['slug' => $slug, 'error' => $error]);
+                $discovered[$slug] = [
+                    'class'        => $manifest->entryClass,
+                    'label'        => $manifest->name,
+                    'description'  => $manifest->description,
+                    'version'      => $version,
+                    'incompatible' => null,
+                    'load_error'   => $error,
+                ];
             }
         }
 

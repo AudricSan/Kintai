@@ -28,7 +28,7 @@ final class PendingRequestsTest extends TestCase
 
     private static function provider(string $key, array $requests, string $permission = 'acme.view', ?string $feature = null, int $order = 100, ?\Throwable $fail = null): PendingRequestsProvider
     {
-        return new class($key, $requests, $permission, $feature, $order, $fail) implements PendingRequestsProvider {
+        return new class ($key, $requests, $permission, $feature, $order, $fail) implements PendingRequestsProvider {
             public function __construct(private string $k, private array $r, private string $p, private ?string $f, private int $o, private ?\Throwable $fail) {}
             public function key(): string { return $this->k; }
             public function label(): string { return 'pending_' . $this->k; }

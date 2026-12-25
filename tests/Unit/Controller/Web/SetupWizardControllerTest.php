@@ -66,7 +66,7 @@ final class SetupWizardControllerTest extends TestCase
         $this->wizard = new SetupWizard($this->store, fn(string $channel): array => $this->catalog, fn(array $entry): ?string => null, $activation, $planLimits);
 
         // Une seule étape de formulaire factice suffit : le contrôleur ne connaît que l'interface.
-        $fake = new class($this) implements SetupStepInterface {
+        $fake = new class ($this) implements SetupStepInterface {
             public function __construct(private SetupWizardControllerTest $test) {}
 
             public function id(): string { return 'organisation'; }

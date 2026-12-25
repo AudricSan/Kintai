@@ -37,7 +37,7 @@ final class SqliteForeignKeysTest extends TestCase
 
     private function runRepair(): void
     {
-        $loader = new class($this->capsule) {
+        $loader = new class ($this->capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object

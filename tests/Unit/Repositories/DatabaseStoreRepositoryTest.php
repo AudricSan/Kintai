@@ -27,7 +27,7 @@ final class DatabaseStoreRepositoryTest extends TestCase
         $capsule->bootEloquent();
 
         $schema = $capsule->getConnection()->getSchemaBuilder();
-        
+
         $schema->create('stores', function ($table) {
             $table->increments('id');
             $table->string('name');
@@ -192,7 +192,7 @@ final class DatabaseStoreRepositoryTest extends TestCase
     {
         $this->repo->saveFeatures(1, ['f1', 'f2']);
         $this->assertEquals(['f1', 'f2'], $this->repo->getFeatures(1));
-        
+
         $this->repo->saveFeatures(1, ['f3']);
         $this->assertEquals(['f3'], $this->repo->getFeatures(1));
     }

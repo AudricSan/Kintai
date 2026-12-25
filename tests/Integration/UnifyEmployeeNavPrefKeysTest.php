@@ -39,7 +39,7 @@ final class UnifyEmployeeNavPrefKeysTest extends TestCase
             ['user_id' => 2, 'hidden_items' => json_encode(['swaps'])],
         ]);
 
-        $loader = new class($capsule) {
+        $loader = new class ($capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object
@@ -70,7 +70,7 @@ final class UnifyEmployeeNavPrefKeysTest extends TestCase
         $db->table('users')->insert(['id' => 1, 'email' => 'a@kintai.test', 'first_name' => 'A', 'last_name' => 'B', 'display_name' => 'A B', 'password_hash' => 'x']);
         $db->table('user_nav_prefs')->insert(['user_id' => 1, 'hidden_items' => '[]', 'bottom_nav_items' => json_encode(['team', 'requests', 'messages'])]);
 
-        $loader = new class($capsule) {
+        $loader = new class ($capsule) {
             public function __construct(public Capsule $capsule) {}
 
             public function load(string $file): object

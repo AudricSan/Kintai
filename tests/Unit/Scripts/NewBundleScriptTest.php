@@ -36,8 +36,8 @@ final class NewBundleScriptTest extends TestCase
         $this->assertSame(0, $code, $output);
 
         $root = $this->dir . '/kintai-bundle-my-sample';
-        foreach (['bundle.json', 'composer.json', 'phpunit.xml', 'routes.php', 'src/MySampleBundle.php', 'src/Controllers/Web/MySampleController.php',
-                  'Views/index.php', 'lang/fr.json', 'lang/en.json', 'lang/ja.json', 'tests/ContractTest.php', '.github/workflows/tests.yml', 'README.md', 'CHANGELOG.md'] as $file) {
+        foreach (['bundle.json', 'LICENSE', '.kintai-path', 'phpunit.xml', 'routes.php', 'src/MySampleBundle.php', 'src/Controllers/Web/MySampleController.php',
+            'Views/index.php', 'lang/fr.json', 'lang/en.json', 'lang/ja.json', 'tests/ContractTest.php', 'tests/bootstrap.php', '.github/workflows/tests.yml', '.github/workflows/release.yml', 'README.md', 'CHANGELOG.md'] as $file) {
             $this->assertFileExists($root . '/' . $file);
         }
 
@@ -52,13 +52,24 @@ final class NewBundleScriptTest extends TestCase
             $this->assertArrayHasKey('bundle_my_sample', $lang);
             $this->assertArrayHasKey('my_sample_title', $lang);
         }
-        $this->assertJson((string) file_get_contents($root . '/composer.json'));
 
-        foreach (['src/MySampleBundle.php', 'src/Controllers/Web/MySampleController.php', 'routes.php', 'Views/index.php', 'tests/ContractTest.php'] as $php) {
+        foreach (['src/MySampleBundle.php', 'src/Controllers/Web/MySampleController.php', 'routes.php', 'Views/index.php', 'tests/ContractTest.php', 'tests/bootstrap.php'] as $php) {
             exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($root . '/' . $php) . ' 2>&1', $out, $lint);
             $this->assertSame(0, $lint, $php);
         }
         $this->assertStringNotContainsString('{{', (string) file_get_contents($root . '/src/MySampleBundle.php'));
+    }
+
+    /** Le dossier est ailleurs que Kintai : les tests livrés avec le squelette doivent passer sans rien configurer. */
+    public function testTheGeneratedTestsPassFromAnyFolder(): void
+    {
+        $this->generate('my-sample', '--dir=' . $this->dir);
+        $phpunit = dirname(__DIR__, 3) . '/vendor/phpunit/phpunit/phpunit';
+        $config  = $this->dir . '/kintai-bundle-my-sample/phpunit.xml';
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($phpunit) . ' --configuration ' . escapeshellarg($config) . ' 2>&1', $output, $code);
+
+        $this->assertSame(0, $code, implode("\n", $output));
+        $this->assertStringContainsString('6 tests', implode("\n", $output));
     }
 
     public function testRefusesToOverwriteAnExistingFolder(): void
@@ -67,7 +78,7 @@ final class NewBundleScriptTest extends TestCase
         [$code, $output] = $this->generate('taken', '--dir=' . $this->dir);
 
         $this->assertSame(1, $code);
-        $this->assertStringContainsString('existe déjà', $output);
+        $this->assertStringContainsString('already exists', $output);
     }
 
     public function testRejectsAnInvalidSlug(): void

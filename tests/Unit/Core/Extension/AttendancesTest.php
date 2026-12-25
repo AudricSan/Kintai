@@ -53,7 +53,7 @@ final class AttendancesTest extends TestCase
 
     private static function provider(array $attendance, ?\Throwable $fail = null): AttendanceProvider
     {
-        return new class($attendance, $fail) implements AttendanceProvider {
+        return new class ($attendance, $fail) implements AttendanceProvider {
             public array $calls = [];
 
             public function __construct(private array $attendance, private ?\Throwable $fail) {}

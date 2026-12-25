@@ -16,7 +16,7 @@ use kintai\Core\Services\UpdateService;
 /**
  * Télécharge, vérifie et installe un bundle depuis une release GitHub taguée
  * (jamais de `git clone`/`pull` — hébergements mutualisés sans binaire git
- * garanti, voir docs/architecture.md). Frère de GithubUpdateService : même
+ * garanti, voir la page « Architecture » du wiki). Frère de GithubUpdateService : même
  * conventions (tag `v{version}`, zipball d'une release, vérification "un
  * seul dossier racine" après extraction), mêmes points d'injection par
  * closure pour les tests, mais installe un bundle tiers dans
@@ -43,8 +43,7 @@ final class BundleInstallerService
         private readonly ?BundleMigrationRunner $migrationRunner = null,
         // Droits du rôle Manager pour les catégories déclarées, à la première installation d'un bundle.
         private readonly ?BundlePermissionGranter $permissionGranter = null,
-    ) {
-    }
+    ) {}
 
     public function getLastError(): ?string
     {
@@ -73,7 +72,11 @@ final class BundleInstallerService
         return preg_match('/^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[0-9A-Za-z][0-9A-Za-z.-]{0,30})?$/', $version) === 1;
     }
 
-    /** Pose lastError et renvoie false si le couple slug/version ne peut pas servir de chemin disque. */
+    /**
+     * Pose lastError et renvoie false si le couple slug/version ne peut pas servir de chemin disque.
+     *
+     * @phpstan-impure
+     */
     private function acceptsIdentity(string $slug, ?string $version = null): bool
     {
         if (!self::isValidSlug($slug)) {
@@ -210,7 +213,7 @@ final class BundleInstallerService
             $this->activate($slug, $version, $extractedRoot, $sourceRegistryUrl, $manifest->entryClass);
         } catch (\Throwable $e) {
             $this->removeDirIfExists($stagingContainer);
-            $this->lastError = "Les migrations du bundle ont échoué : " . $e->getMessage();
+            $this->lastError = $e->getMessage();
             return BundleInstallResult::failure($this->lastError);
         }
         $this->removeDirIfExists($stagingContainer);
@@ -314,25 +317,19 @@ final class BundleInstallerService
     {
         $firstInstall = $this->installedBundles->find($slug) === null;
         $finalDir = $this->bundlesDir() . "/{$slug}/{$version}";
-        $this->removeDirIfExists($finalDir);
 
-        $parent = dirname($finalDir);
-        if (!is_dir($parent)) {
-            mkdir($parent, 0755, true);
-        }
-
-        rename($extractedRoot, $finalDir);
-
-        $migrationsPath = $finalDir . '/database/migrations';
+        // Migrations avant de toucher au dossier actif : si elles échouent, la version en place continue de tourner
+        // (cas de la réinstallation d'une même version).
+        $migrationsPath = $extractedRoot . '/database/migrations';
         if ($this->migrationRunner !== null && is_dir($migrationsPath)) {
             try {
                 $this->migrationRunner->runPendingFor($slug, $migrationsPath);
             } catch (\Throwable $e) {
-                // Schéma incomplet : on n'active pas un bundle dont les migrations ont échoué.
-                $this->removeDirIfExists($finalDir);
-                throw $e;
+                throw new \RuntimeException('Les migrations du bundle ont échoué : ' . $e->getMessage(), 0, $e);
             }
         }
+
+        $this->swapFolder($extractedRoot, $finalDir);
 
         $this->manifestStore->setActiveVersion($slug, $version);
         $this->installedBundles->upsert($slug, $version, $sourceRegistryUrl);
@@ -350,6 +347,30 @@ final class BundleInstallerService
         }
 
         Log::info('bundle_installed', ['slug' => $slug, 'version' => $version]);
+    }
+
+    /**
+     * Met le nouveau dossier à la place de l'ancien, qui est remis en place si le déplacement échoue (sous Windows, un
+     * fichier ouvert par le serveur web suffit).
+     */
+    private function swapFolder(string $newDir, string $finalDir): void
+    {
+        if (!is_dir(dirname($finalDir))) {
+            mkdir(dirname($finalDir), 0755, true);
+        }
+
+        $previousDir = dirname($finalDir) . '/.previous';
+        $this->removeDirIfExists($previousDir);
+        if (is_dir($finalDir) && !@rename($finalDir, $previousDir)) {
+            throw new \RuntimeException("Impossible de remplacer {$finalDir} : un fichier est utilisé par un autre programme.");
+        }
+        if (!@rename($newDir, $finalDir)) {
+            if (is_dir($previousDir)) {
+                rename($previousDir, $finalDir);
+            }
+            throw new \RuntimeException("Impossible d'écrire {$finalDir}.");
+        }
+        $this->removeDirIfExists($previousDir);
     }
 
     private function extractZip(string $zipPath, string $extractDir): ?string

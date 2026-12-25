@@ -12,7 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
  * (DatabaseImportAliasRepository, ExcelShiftImportService, contrôleurs, vues JS) lit/écrit
  * staff_name — upsert() plantait avec "no such column: staff_name" sur une vraie base.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasColumn('import_aliases', 'alias_name') || $this->schema()->hasColumn('import_aliases', 'staff_name')) {

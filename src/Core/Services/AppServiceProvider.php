@@ -105,7 +105,7 @@ final class AppServiceProvider extends ServiceProvider
             );
         });
         $this->container->singleton(HttpTransportInterface::class, fn() => new CurlHttpTransport());
-        $this->container->singleton(UnsubscribeTokens::class,fn(Container $c) => new UnsubscribeTokens($c->make(AppSettingsRepositoryInterface::class)));
+        $this->container->singleton(UnsubscribeTokens::class, fn(Container $c) => new UnsubscribeTokens($c->make(AppSettingsRepositoryInterface::class)));
         $this->container->singleton(NotificationMailer::class, fn(Container $c) => new NotificationMailer(
             $c->make(MailerService::class),
             $c->make(PublicUrlResolver::class),
@@ -124,11 +124,11 @@ final class AppServiceProvider extends ServiceProvider
             $c->make(NotificationTypeRegistry::class),
             $c->make(UserRepositoryInterface::class),
         ));
-        
+
         $this->container->singleton(IcalService::class, fn(Container $c) => new IcalService(
             $c->make(TranslationService::class),
         ));
-        
+
         $this->container->singleton(PasswordResetService::class, fn(Container $c) => new PasswordResetService(
             $c->make(PasswordResetRepositoryInterface::class),
             $c->make(UserRepositoryInterface::class),

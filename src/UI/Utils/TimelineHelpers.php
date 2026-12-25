@@ -25,7 +25,7 @@ final class TimelineHelpers
         foreach ($rawShifts as $sh) {
             $sm = self::atMin($sh['start_time'] ?? '00:00');
             $em = self::atMin($sh['end_time']   ?? '00:00');
-            if (!empty($sh['cross_midnight']) || $em <= $sm) $em += 1440;
+            if (!empty($sh['cross_midnight']) || $em <= $sm) { $em += 1440; }
             if ($sm < $tStart) { $sm += 1440; $em += 1440; }
             $sh['_sm'] = $sm; $sh['_em'] = $em;
             $placed = false;
@@ -47,7 +47,7 @@ final class TimelineHelpers
         string $currencySymbolStyle = 'kanji'
     ): array {
         $sm = self::atMin($startTime); $em = self::atMin($endTime);
-        if ($crossMidnight || $em <= $sm) $em += 1440;
+        if ($crossMidnight || $em <= $sm) { $em += 1440; }
         $grossMin = $em - $sm;
         if ($pauseMin > 0 && $grossMin > $pauseMin) {
             $mid = $sm + intdiv($grossMin, 2);
@@ -59,24 +59,24 @@ final class TimelineHelpers
         $minByType  = [];
         foreach ($storeTypes as $tid => $type) {
             $ts = self::atMin($type['start_time']); $te = self::atMin($type['end_time']);
-            if ($te <= $ts) $te += 1440;
+            if ($te <= $ts) { $te += 1440; }
             $overlap = 0;
             foreach ($segments as [$ss, $se]) {
                 foreach ([-1440, 0, 1440] as $offset) {
                     $ov = min($se, $te + $offset) - max($ss, $ts + $offset);
-                    if ($ov > 0) $overlap += $ov;
+                    if ($ov > 0) { $overlap += $ov; }
                 }
             }
-            if ($overlap > 0) $minByType[$tid] = $overlap;
+            if ($overlap > 0) { $minByType[$tid] = $overlap; }
         }
-        if (empty($minByType)) $netMin = max(0, $grossMin - $pauseMin);
+        if (empty($minByType)) { $netMin = max(0, $grossMin - $pauseMin); }
         $totalPay = 0.0; $hasRate = false; $items = [];
         foreach ($minByType as $tid => $minutes) {
             $type = $typesMap[$tid] ?? [];
             $rate = $ratesMap[$uid][$tid] ?? (float) ($type['hourly_rate'] ?? 0);
             $pay  = ($minutes / 60) * $rate;
             $totalPay += $pay;
-            if ($rate > 0) $hasRate = true;
+            if ($rate > 0) { $hasRate = true; }
             $items[] = [
                 'type_name' => $type['name'] ?? '?', 'minutes' => $minutes,
                 'rate' => $rate, 'rate_fmt' => $rate > 0 ? format_currency($rate, $currency, $currencySymbolStyle) . __('per_hour_unit') : '',

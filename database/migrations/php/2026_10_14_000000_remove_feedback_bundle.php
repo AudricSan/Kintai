@@ -17,7 +17,7 @@ use kintai\Core\Database\Migration;
  * Le dossier storage/bundles/feedback d'une instance qui l'avait installé n'est plus chargé :
  * BundleDiscoveryService ignore les slugs retirés (RETIRED_SLUGS).
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         $this->schema()->dropIfExists('employee_feedbacks');

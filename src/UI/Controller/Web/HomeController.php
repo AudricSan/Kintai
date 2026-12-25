@@ -21,6 +21,7 @@ use kintai\Core\Response;
 use kintai\Core\Services\DashboardAlertService;
 use kintai\Core\Services\DashboardLayoutResolver;
 use kintai\Core\Services\ShiftWageCalculator;
+use kintai\Core\Services\MonthRange;
 use kintai\Core\Services\StoreStatsServiceInterface;
 use kintai\UI\ViewRenderer;
 
@@ -112,7 +113,7 @@ final class HomeController
 
         $shiftsToday = array_map(function (array $s) use ($storesMap, $usersMap): array {
             $s['store_name'] = $storesMap[(int) ($s['store_id'] ?? 0)] ?? ('Store #' . (int) ($s['store_id'] ?? 0));
-            $s['user_name']  = $usersMap[(int)  ($s['user_id']  ?? 0)] ?? ('User #'  . (int) ($s['user_id']  ?? 0));
+            $s['user_name']  = $usersMap[(int) ($s['user_id']  ?? 0)] ?? ('User #' . (int) ($s['user_id']  ?? 0));
             return $s;
         }, $shiftsToday);
 
@@ -122,23 +123,16 @@ final class HomeController
             $sort = 'start_asc';
         }
         [$sortField, $sortDir] = explode('_', $sort, 2);
-        usort($shiftsToday, function (array $a, array $b) use ($sortField, $sortDir): int {
-            $va = match ($sortField) {
-                'start' => $a['start_time'] ?? '',
-                'end'   => $a['end_time'] ?? '',
-                'user'  => $a['user_name'] ?? '',
-                'store' => $a['store_name'] ?? '',
-                'pause' => (int) ($a['pause_minutes'] ?? 0),
-                default => '',
-            };
-            $vb = match ($sortField) {
-                'start' => $b['start_time'] ?? '',
-                'end'   => $b['end_time'] ?? '',
-                'user'  => $b['user_name'] ?? '',
-                'store' => $b['store_name'] ?? '',
-                'pause' => (int) ($b['pause_minutes'] ?? 0),
-                default => '',
-            };
+        $sortValue = static fn(array $s): int|string => match ($sortField) {
+            'end'   => $s['end_time'] ?? '',
+            'user'  => $s['user_name'] ?? '',
+            'store' => $s['store_name'] ?? '',
+            'pause' => (int) ($s['pause_minutes'] ?? 0),
+            default => $s['start_time'] ?? '',
+        };
+        usort($shiftsToday, static function (array $a, array $b) use ($sortValue, $sortDir): int {
+            $va  = $sortValue($a);
+            $vb  = $sortValue($b);
             $cmp = is_int($va) ? ($va <=> $vb) : strcmp((string) $va, (string) $vb);
             return $sortDir === 'desc' ? -$cmp : $cmp;
         });
@@ -378,8 +372,7 @@ final class HomeController
         ksort($costByMonth);
         $trend = array_slice($costByMonth, -6, 6, true);
 
-        $currentMonthKey = date('Y-m');
-        $prevMonthKey    = date('Y-m', strtotime('-1 month'));
+        [$prevMonthKey, $currentMonthKey] = MonthRange::last(date('Y-m-d'), 2);
         $currentCost     = $costByMonth[$currentMonthKey] ?? 0.0;
         $prevCost        = $costByMonth[$prevMonthKey] ?? 0.0;
 
@@ -475,7 +468,7 @@ final class HomeController
         arsort($timeoffByType);
 
         return [
-            'abs_rate'        => $absRates !== [] ? round(array_sum($absRates) / count($absRates), 2) : 0.0,
+            'abs_rate'        => round(array_sum($absRates) / count($absRates), 2),
             'timeoff_taken'   => $timeoffTaken,
             'timeoff_by_type' => $timeoffByType,
             'late_count'      => $lateCount,

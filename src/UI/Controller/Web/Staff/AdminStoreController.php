@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace kintai\UI\Controller\Web\Staff;
 
 use kintai\UI\Controller\Web\HasAdminAccess;
-
 use kintai\Core\Auth\OwnerGuard;
 use kintai\Core\Auth\PermissionService;
 use kintai\Core\Exceptions\ForbiddenException;
@@ -215,15 +214,15 @@ final class AdminStoreController
             'low_staff_hour_end'    => max(-1, min(23, (int) $keep('low_staff_hour_end', $store['low_staff_hour_end'] ?? -1))),
             'is_active'             => $request->postFlag('is_active', $store['is_active'] ?? 1),
             '_excel_settings'       => [
-                'col_start'                => (int)    $keep('excel_col_start',            $import['col_start'] ?? 4),
-                'col_end'                  => (int)    $keep('excel_col_end',              $import['col_end'] ?? 52),
-                'base_hour'                => (int)    $keep('excel_base_hour',            $import['base_hour'] ?? 6),
-                'minutes_per_col'          => (int)    $keep('excel_minutes_per_col',      $import['minutes_per_col'] ?? 30),
-                'block_size'               => (int)    $keep('excel_block_size',           $import['block_size'] ?? 9),
-                'shift_rows'               => (int)    $keep('excel_shift_rows',           $import['shift_rows'] ?? 7),
+                'col_start'                => (int) $keep('excel_col_start',            $import['col_start'] ?? 4),
+                'col_end'                  => (int) $keep('excel_col_end',              $import['col_end'] ?? 52),
+                'base_hour'                => (int) $keep('excel_base_hour',            $import['base_hour'] ?? 6),
+                'minutes_per_col'          => (int) $keep('excel_minutes_per_col',      $import['minutes_per_col'] ?? 30),
+                'block_size'               => (int) $keep('excel_block_size',           $import['block_size'] ?? 9),
+                'shift_rows'               => (int) $keep('excel_shift_rows',           $import['shift_rows'] ?? 7),
                 'sheet_filter_pattern'     => (string) $keep('excel_sheet_filter_pattern', $import['sheet_filter_pattern'] ?? '^\d{4}$'),
-                'auto_pause_after_minutes' => (int)    $keep('auto_pause_after_minutes',   $import['auto_pause_after_minutes'] ?? 0),
-                'auto_pause_minutes'       => (int)    $keep('auto_pause_minutes',         $import['auto_pause_minutes'] ?? 30),
+                'auto_pause_after_minutes' => (int) $keep('auto_pause_after_minutes',   $import['auto_pause_after_minutes'] ?? 0),
+                'auto_pause_minutes'       => (int) $keep('auto_pause_minutes',         $import['auto_pause_minutes'] ?? 30),
             ],
             '_deduction_settings'   => [
                 'enabled'                   => $request->postFlag('ded_enabled', $ded['enabled'] ?? 0) === 1,
@@ -399,7 +398,7 @@ final class AdminStoreController
         $this->assertStoreAccess($request, $storeId);
 
         $store = $this->stores->findById($storeId);
-        if ($store === null) throw new NotFoundException(__('error_store_not_found'));
+        if ($store === null) { throw new NotFoundException(__('error_store_not_found')); }
 
         $membership = $this->storeUsers->findById($mid);
         if ($membership === null || (int) $membership['store_id'] !== $storeId) {
@@ -407,7 +406,7 @@ final class AdminStoreController
         }
 
         $user = $this->users->findById((int) $membership['user_id']);
-        if ($user === null) throw new NotFoundException(__('error_user_not_found'));
+        if ($user === null) { throw new NotFoundException(__('error_user_not_found')); }
 
         return Response::html($this->view->render('staff.member-deductions', [
             'title'              => 'Cotisations — ' . ($user['display_name'] ?? $user['email'] ?? ''),
@@ -578,8 +577,8 @@ final class AdminStoreController
         $preset = (int) ($request->query('preset') ?? 90);
         $preset = in_array($preset, [7, 30, 90, 180, 365], true) ? $preset : 90;
         $from   = $request->query('from') ?: date('Y-m-d', strtotime("-{$preset} days"));
-        $to     = $request->query('to')   ?: $today;
-        if ($from > $to) [$from, $to] = [$to, $from];
+        $to     = $request->query('to') ?: $today;
+        if ($from > $to) { [$from, $to] = [$to, $from]; }
 
         $data     = $this->storeStatsService->storeProfitability($storeId, $from, $to);
         $currency = currency_symbol($store['currency'] ?? 'EUR', store_currency_style($store));
@@ -604,13 +603,13 @@ final class AdminStoreController
         $this->assertStoreAccess($request, $storeId);
 
         $store = $this->stores->findById($storeId);
-        if ($store === null) throw new NotFoundException(__('error_store_not_found'));
+        if ($store === null) { throw new NotFoundException(__('error_store_not_found')); }
 
         $user = $this->users->findById($userId);
-        if ($user === null) throw new NotFoundException(__('error_employee_not_found'));
+        if ($user === null) { throw new NotFoundException(__('error_employee_not_found')); }
 
         $membership = $this->storeUsers->findMembership($storeId, $userId);
-        if ($membership === null) throw new ForbiddenException(__('error_employee_not_store_member'));
+        if ($membership === null) { throw new ForbiddenException(__('error_employee_not_store_member')); }
         $roleEntry = $this->roleSync->storeRoleMapForUser($userId)[$storeId] ?? null;
         $membership['role_name']        = $roleEntry['name'] ?? '—';
         $membership['role_is_managing'] = !empty($roleEntry['is_managing']);

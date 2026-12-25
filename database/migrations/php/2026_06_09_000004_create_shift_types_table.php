@@ -7,7 +7,7 @@ namespace kintai\Database\Migrations;
 use kintai\Core\Database\Migration;
 use Illuminate\Database\Schema\Blueprint;
 
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasTable('shift_types')) {
@@ -29,7 +29,7 @@ return new class($this->capsule) extends Migration {
 
             $table->unique(['store_id', 'code']);
             $table->index(['store_id', 'is_active', 'sort_order']);
-            
+
             $table->foreign('store_id')->references('id')->on('stores')->onDelete('cascade');
         });
     }

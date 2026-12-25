@@ -10,7 +10,7 @@ use kintai\Core\Application;
 /**
  * Variante de MigrationRunner pour les migrations fournies par un bundle
  * distribué (dossier optionnel `database/migrations/` à la racine du bundle,
- * voir docs/creating-a-bundle.md). Même format de fichier de migration, même
+ * voir la page « Bundle Data and Views » du wiki). Même format de fichier de migration, même
  * tolérance aux erreurs "déjà appliqué", mais tracking dans la table
  * `bundle_migrations` (scopée par `bundle_slug`) plutôt que `migrations` (Core)
  * — jamais mélangé avec le suivi des migrations Core, et permet un nettoyage
@@ -69,12 +69,29 @@ final class BundleMigrationRunner
      * idempotentes (gardes hasTable()/hasColumn() dans up()), donc une
      * réinstallation ultérieure les rejoue sans risque — mais aucune table
      * métier n'est supprimée ici (limitation assumée, voir
-     * docs/creating-a-bundle.md "No uninstall flow yet").
+     * la page « Bundle Data and Views » du wiki).
      */
     public function forgetBundle(string $bundleSlug): void
     {
         $this->ensureBundleMigrationsTable();
         $this->capsule->table('bundle_migrations')->where('bundle_slug', $bundleSlug)->delete();
+    }
+
+    /**
+     * Annule les migrations d'un bundle (down(), de la dernière à la première) et leur suivi : les données du bundle
+     * sont perdues. Réservé au développement (scripts/dev-bundle.php --fresh).
+     */
+    public function rollbackAll(string $bundleSlug, string $migrationsPath): void
+    {
+        SqliteForeignKeys::without($this->capsule->getConnection(), function () use ($migrationsPath): void {
+            foreach (array_reverse($this->migrationFiles($migrationsPath)) as $file) {
+                $migration = require $file;
+                if ($migration instanceof Migration) {
+                    $migration->down();
+                }
+            }
+        });
+        $this->forgetBundle($bundleSlug);
     }
 
     /** @return string[] */

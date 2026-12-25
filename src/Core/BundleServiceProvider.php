@@ -21,8 +21,12 @@ final class BundleServiceProvider extends ServiceProvider
                 Log::warning('bundle_incompatible_not_loaded', ['slug' => $slug, 'reason' => $meta['incompatible']]);
                 continue;
             }
+            // Classe d'entrée illisible (erreur de syntaxe…) : déjà journalisée par la découverte.
+            if (($meta['load_error'] ?? null) !== null) {
+                continue;
+            }
             if ($featureManager->isEnabled($slug)) {
-                $bundleManager->registerBundle($meta['class']);
+                $bundleManager->registerBundle($meta['class'], (string) $slug);
             }
         }
     }

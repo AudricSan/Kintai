@@ -16,7 +16,7 @@ final class TranslationServiceTest extends TestCase
      */
     private function makeService(array $translations = [], string $defaultCode = 'en'): TranslationService
     {
-        $translationRepository = new class($translations) implements TranslationRepositoryInterface {
+        $translationRepository = new class ($translations) implements TranslationRepositoryInterface {
             public function __construct(private array $translations) {}
             public function findByLocale(string $locale): array { return $this->translations[$locale] ?? []; }
             public function findValue(string $locale, string $key): ?string { return $this->translations[$locale][$key] ?? null; }
@@ -33,7 +33,7 @@ final class TranslationServiceTest extends TestCase
             public function countByLocale(string $locale): int { return count($this->translations[$locale] ?? []); }
         };
 
-        $languageRepository = new class($defaultCode) implements LanguageRepositoryInterface {
+        $languageRepository = new class ($defaultCode) implements LanguageRepositoryInterface {
             public function __construct(private string $defaultCode) {}
             public function findAll(): array { return []; }
             public function findAllActive(): array { return []; }

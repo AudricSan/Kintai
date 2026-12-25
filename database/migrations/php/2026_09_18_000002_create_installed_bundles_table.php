@@ -13,7 +13,7 @@ use Illuminate\Database\Schema\Blueprint;
  * confondre avec storage/bundles/installed.json, un simple miroir filesystem
  * régénérable depuis cette table — voir InstalledBundleManifestStore.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if ($this->schema()->hasTable('installed_bundles')) {

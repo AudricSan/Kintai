@@ -17,7 +17,7 @@ use kintai\Core\Database\Migration;
  * - calendar_sync_queue : sources à réconcilier ; une seule ligne par (liaison, source), l'opération est déduite de
  *   l'état réel du shift au moment du traitement.
  */
-return new class($this->capsule) extends Migration {
+return new class ($this->capsule) extends Migration {
     public function up(): void
     {
         if (!$this->schema()->hasTable('calendar_connections')) {

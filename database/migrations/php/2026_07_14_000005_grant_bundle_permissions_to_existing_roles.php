@@ -18,8 +18,7 @@ use kintai\Core\Database\Migration;
  * Idempotente : n'insère que les clés manquantes. Ne fait rien sur une installation
  * neuve : les droits d'un bundle y sont accordés au rôle Manager à son installation.
  */
-return new class($this->capsule) extends Migration {
-
+return new class ($this->capsule) extends Migration {
     private const NEW_KEYS = [
         'timeoff.view', 'timeoff.create', 'timeoff.update', 'timeoff.approve', 'timeoff.delete',
         'swaps.view', 'swaps.create', 'swaps.update', 'swaps.approve', 'swaps.delete',
