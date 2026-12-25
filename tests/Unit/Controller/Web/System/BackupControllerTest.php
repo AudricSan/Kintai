@@ -14,6 +14,7 @@ use kintai\Core\Request;
 use kintai\Core\Services\AppSettingsService;
 use kintai\Core\Services\AuditLogger;
 use kintai\Core\Services\BackupService;
+use kintai\Core\Services\DataMaintenanceLock;
 use kintai\Core\Services\GithubUpdateService;
 use kintai\Core\Services\TranslationService;
 use kintai\Core\Services\UpdateService;
@@ -153,7 +154,7 @@ final class BackupControllerTest extends TestCase
             $this->commitResolver(),
         );
 
-        return new BackupController($this->view, $this->backup, $this->updateService, $githubUpdate, $this->migrator, $this->settings, new AuditLogger());
+        return new BackupController($this->view, $this->backup, $this->updateService, $githubUpdate, $this->migrator, $this->settings, new AuditLogger(), new DataMaintenanceLock());
     }
 
     private function requestAs(bool $isAdmin): Request
@@ -516,6 +517,61 @@ final class BackupControllerTest extends TestCase
         $this->assertSame(['1', $after], $values);
     }
 
+    public function testRestoreHoldsTheMaintenanceLockWhileRestoringThenReleasesItOnFailure(): void
+    {
+        $lock = new DataMaintenanceLock();
+        $heldDuring = [];
+        // Un flux factice sert de dossier de sauvegardes : restore() y vérifie l'existence du fichier, ce qui donne
+        // un point d'observation « pendant la restauration » (BackupService est final, donc non doublable).
+        LockProbeStream::$onStat = function () use ($lock, &$heldDuring): void {
+            $heldDuring[] = $lock->isHeld();
+        };
+        stream_wrapper_register('kintailockprobe', LockProbeStream::class);
+        try {
+            $this->setPrivate($this->backup, 'backupDir', 'kintailockprobe://backups');
+
+            $_POST = ['filename' => 'backup_absent.zip'];
+            $response = $this->makeController()->restore($this->requestAs(true));
+            $_POST = [];
+        } finally {
+            stream_wrapper_unregister('kintailockprobe');
+            LockProbeStream::$onStat = null;
+        }
+
+        $this->assertStringContainsString('success=error_failed', $this->locationOf($response));
+        $this->assertSame([true], $heldDuring, 'le verrou doit être posé pendant backup->restore()');
+        $this->assertFalse($lock->isHeld(), 'le verrou doit être levé après un échec');
+    }
+
+    public function testRestoreReleasesTheMaintenanceLockAfterSuccess(): void
+    {
+        Capsule::connection()->unprepared('CREATE TABLE users (id INTEGER PRIMARY KEY)');
+        $controller = $this->makeController();
+        $created = $controller->create($this->requestAs(true));
+        $filename = urldecode(substr($this->locationOf($created), strlen('/admin/backup?success=created_')));
+
+        $_POST = ['filename' => $filename];
+        $response = $controller->restore($this->requestAs(true));
+        $_POST = [];
+
+        $this->assertStringContainsString('success=restored', $this->locationOf($response));
+        $this->assertFalse((new DataMaintenanceLock())->isHeld());
+    }
+
+    public function testRestoreRefusesToStartWhileAnotherOperationHoldsTheLock(): void
+    {
+        $lock = new DataMaintenanceLock();
+        $lock->acquire('reset-data');
+
+        $_POST = ['filename' => 'backup_absent.zip'];
+        $response = $this->makeController()->restore($this->requestAs(true));
+        $_POST = [];
+
+        $this->assertStringContainsString('success=error_failed', $this->locationOf($response));
+        $this->assertTrue($lock->isHeld(), "le verrou de l'autre opération ne doit pas être levé");
+        $lock->release();
+    }
+
     public function testDeleteLogsBackupDeletedAction(): void
     {
         $logs = $this->createMock(\kintai\Core\Repositories\LogRepositoryInterface::class);
@@ -551,5 +607,27 @@ final class BackupControllerTest extends TestCase
         $this->assertStringContainsString('42', $flash['text']);
         $this->assertStringContainsString('3', $flash['text']);
         $this->assertStringContainsString('5', $flash['text']);
+    }
+}
+
+
+/**
+ * Flux factice : appelle un rappel à chaque contrôle d'existence d'un chemin, et répond « absent ».
+ */
+final class LockProbeStream
+{
+    /** @var (\Closure(): void)|null */
+    public static ?\Closure $onStat = null;
+
+    /** @var resource|null Requis par PHP pour un flux. */
+    public $context;
+
+    /** @return array<string, int>|false */
+    public function url_stat(string $path, int $flags): array|false
+    {
+        if (self::$onStat !== null) {
+            (self::$onStat)();
+        }
+        return false;
     }
 }

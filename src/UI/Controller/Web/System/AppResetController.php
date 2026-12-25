@@ -10,6 +10,7 @@ use kintai\Core\Request;
 use kintai\Core\Response;
 use kintai\Core\Services\AppResetService;
 use kintai\Core\Services\BackupService;
+use kintai\Core\Services\DataMaintenanceLock;
 use kintai\Core\SessionFlash;
 use kintai\UI\Controller\Web\HasBaseUrl;
 use kintai\UI\ViewRenderer;
@@ -31,6 +32,7 @@ final class AppResetController
         private readonly BackupService $backup,
         private readonly AppResetService $reset,
         private readonly AuthService $auth,
+        private readonly DataMaintenanceLock $maintenanceLock,
     ) {}
 
     /** POST /admin/reset/prepare */
@@ -78,14 +80,28 @@ final class AppResetController
         $user = $request->getAttribute('auth_user') ?? [];
         $this->logReset($mode, $keep, $backupFilename, (string) ($user['email'] ?? $user['id'] ?? 'unknown'));
 
-        if ($mode === 'factory') {
-            $this->reset->resetFactory();
-            $this->auth->logout();
-            return Response::redirect($this->base() . '/');
+        // Application fermée à tous (API et cron compris) pendant le vidage. La sauvegarde préalable est déjà faite
+        // (prepare(), requête précédente) et execute() ne fait que vérifier sa présence : rien d'autre à couvrir.
+        // Le verrou est levé même en cas d'erreur.
+        try {
+            $this->maintenanceLock->acquire('reset-' . $mode);
+        } catch (\RuntimeException $e) {
+            // Autre opération en cours ou verrou impossible à poser : rien n'est vidé.
+            SessionFlash::put('danger', __('error_prefix') . $e->getMessage());
+            return Response::redirect($this->base() . '/admin/backup?success=error_failed');
         }
+        try {
+            if ($mode === 'factory') {
+                $this->reset->resetFactory();
+                $this->auth->logout();
+                return Response::redirect($this->base() . '/');
+            }
 
-        $this->reset->resetData($keep);
-        return Response::redirect($this->base() . '/admin/backup?success=reset_data');
+            $this->reset->resetData($keep);
+            return Response::redirect($this->base() . '/admin/backup?success=reset_data');
+        } finally {
+            $this->maintenanceLock->release();
+        }
     }
 
     /** @return string[] */

@@ -35,6 +35,8 @@ All notable changes to Kintai are documented here.
 - Documentation: the French and Japanese READMEs match the English one again, and links to pages that moved to the wiki are repaired.
 
 ### Fixed
+- Restore and reset: the whole application, including the API, the cron endpoints and the Owner, is now closed (503) while a backup is restored or the application is reset, using a lock file kept outside the database; `scripts/cron.php` refuses to run a task meanwhile. A lock left behind by a crashed process expires after two hours.
+- Reset (factory and data) with a MySQL table prefix: tables are now matched with the prefix, so the preserved tables (`users`, `app_settings`...) are kept in data mode, and tables of other applications in the same database are no longer touched.
 - Store statistics, dates: the days around New Year stay in the right week (1 January 2027 was filed under `2027-53`). On the 29th to 31st, the 12-month chart no longer skips months, and the home page compares payroll with the previous month instead of the current one. A clock change no longer breaks a run of consecutive working days.
 - Shifts: the web forms, drag and drop and the Excel import now refuse impossible dates and times instead of saving them. An import row with an unreadable time is skipped.
 - Backups: a backup that could not be written completely (full disk, locked or unreadable file) is now reported as a failure and its archive deleted, instead of being announced as successful. The database is copied through SQLite or a MySQL snapshot, so a write in progress can no longer end up half-saved. A data reset is refused when its backup fails.
