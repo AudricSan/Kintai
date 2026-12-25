@@ -156,4 +156,72 @@ PHP);
         $this->assertContains('users', $wiped);
         $this->assertSame(0, $capsule->table('users')->count());
     }
+
+
+    /**
+     * Base SQLite avec préfixe « kt_ » partagée avec une table d'une autre application (sans ce préfixe).
+     *
+     * @return array{0: Capsule, 1: AppResetService}
+     */
+    private function makePrefixedCapsuleAndService(): array
+    {
+        $capsule = new Capsule();
+        $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'kt_']);
+        $capsule->setAsGlobal();
+        $capsule->bootEloquent();
+
+        $schema = $capsule->getConnection()->getSchemaBuilder();
+        foreach (['users', 'app_settings', 'shifts', 'migrations'] as $name) {
+            $schema->create($name, function ($table) {
+                $table->increments('id');
+                $table->string('label')->nullable();
+            });
+            $capsule->table($name)->insert(['label' => 'x']);
+        }
+        // Table d'une autre application dans la même base : pas de préfixe kt_.
+        $capsule->getConnection()->unprepared('CREATE TABLE other_app_shifts (id INTEGER PRIMARY KEY, label TEXT)');
+        $capsule->getConnection()->unprepared("INSERT INTO other_app_shifts (label) VALUES ('etranger')");
+
+        $runner = (new \ReflectionClass(MigrationRunner::class))->newInstanceWithoutConstructor();
+        $capsuleProp = new \ReflectionProperty(MigrationRunner::class, 'capsule');
+        $capsuleProp->setAccessible(true);
+        $capsuleProp->setValue($runner, $capsule);
+        $pathProp = new \ReflectionProperty(MigrationRunner::class, 'migrationsPath');
+        $pathProp->setAccessible(true);
+        $pathProp->setValue($runner, $this->migrationsPath);
+
+        return [$capsule, new AppResetService($capsule, $runner)];
+    }
+
+    private function foreignRowCount(Capsule $capsule): int
+    {
+        return (int) $capsule->getConnection()->selectOne('SELECT COUNT(*) AS n FROM other_app_shifts')->n;
+    }
+
+    public function testResetDataWithATablePrefixWipesOnlyOwnTablesAndKeepsPreservedOnes(): void
+    {
+        [$capsule, $service] = $this->makePrefixedCapsuleAndService();
+
+        $wiped = $service->resetData([]);
+
+        $this->assertSame(['shifts'], $wiped, 'les noms rendus sont sans préfixe, sans table étrangère');
+        $this->assertSame(0, $capsule->table('shifts')->count());
+        $this->assertSame(1, $capsule->table('users')->count(), 'users reste protégé malgré le préfixe');
+        $this->assertSame(1, $capsule->table('app_settings')->count(), 'app_settings reste protégé malgré le préfixe');
+        $this->assertSame(1, $capsule->table('migrations')->count());
+        $this->assertSame(1, $this->foreignRowCount($capsule), "la table d'une autre application ne doit pas être touchée");
+    }
+
+    public function testResetFactoryWithATablePrefixWipesOwnTablesExceptMigrationsAndLeavesForeignOnes(): void
+    {
+        [$capsule, $service] = $this->makePrefixedCapsuleAndService();
+
+        $wiped = $service->resetFactory();
+
+        $this->assertEqualsCanonicalizing(['users', 'app_settings', 'shifts'], $wiped);
+        $this->assertSame(0, $capsule->table('users')->count());
+        $this->assertSame(0, $capsule->table('app_settings')->count());
+        $this->assertSame(0, $capsule->table('shifts')->count());
+        $this->assertSame(1, $this->foreignRowCount($capsule), "la table d'une autre application ne doit pas être touchée");
+    }
 }
