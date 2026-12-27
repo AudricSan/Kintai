@@ -39,6 +39,10 @@ $bundleChipColor = function (string $seed): string {
         <div class="alert alert--warning mb-sm"><?= htmlspecialchars(__('bundle_market_installed_inactive_quota')) ?>
             <a href="<?= route_url('admin.bundles') ?>"><?= htmlspecialchars(__('bundle_quota_overflow_action')) ?></a></div>
     <?php endif; ?>
+    <?php if (($activation ?? null) === 'not_allowed'): ?>
+        <div class="alert alert--warning mb-sm"><?= htmlspecialchars(__('bundle_market_installed_inactive_tier')) ?>
+            <a href="<?= route_url('admin.bundles') ?>"><?= htmlspecialchars(__('bundle_quota_overflow_action')) ?></a></div>
+    <?php endif; ?>
 <?php endif; ?>
 <?php if ($uninstalled): ?>
     <div class="alert alert--success mb-sm"><?= htmlspecialchars(__('bundle_market_uninstall_success', ['slug' => $uninstalled])) ?></div>

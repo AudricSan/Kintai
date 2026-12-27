@@ -354,7 +354,7 @@ final class BundleMarketController
         exit(0);
     }
 
-    /** Active le bundle qui vient d'être installé s'il reste de la place dans le quota (ACTIVATED, ALREADY, QUOTA_FULL). */
+    /** Active le bundle installé si le palier l'autorise et s'il reste de la place. */
     private function activate(string $slug): string
     {
         try {

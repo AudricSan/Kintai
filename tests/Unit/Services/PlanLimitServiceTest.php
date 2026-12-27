@@ -205,6 +205,13 @@ final class PlanLimitServiceTest extends TestCase
         $this->assertNull($service->maxActiveBundles());
     }
 
+    public function testBundleAllowlistAlsoBoundsTheActiveBundleCount(): void
+    {
+        $service = $this->makeTieredService(['bundles' => ['timeoff', 'timeclock']]);
+
+        $this->assertSame(2, $service->maxActiveBundles());
+    }
+
     public function testAssertCanCreateStoreThrowsWhenTierLimitReached(): void
     {
         $service = $this->makeTieredService(['max_stores' => 3]);

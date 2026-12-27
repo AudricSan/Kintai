@@ -40,6 +40,7 @@ final class LicenseClientServiceTest extends TestCase
     {
         $config = array_merge([
             'base_url'          => 'https://license.test/api/v1',
+            'product_slug'      => 'kintai',
             'api_key'           => 'kintai-product-key',
             'grace_period_days' => 14,
         ], $config);
@@ -166,6 +167,183 @@ final class LicenseClientServiceTest extends TestCase
 
         $this->assertFalse($result['valid']);
         $this->assertFalse($service->isPaidPlanActive());
+    }
+
+    public function testLegacyModeKeepsTheProductKeyInTheRequestBody(): void
+    {
+        $request = null;
+        $service = $this->makeService([], function (string $url, array $headers, string $body) use (&$request): string {
+            $request = [$url, $headers, json_decode($body, true)];
+            return json_encode(['valid' => false, 'error' => 'license_not_found']);
+        });
+
+        $service->activate('KEY-1');
+
+        $this->assertSame('https://license.test/api/v1/activate', $request[0]);
+        $this->assertSame('kintai-product-key', $request[2]['api_key']);
+        $this->assertNotContains('Authorization: Bearer kintai-product-key', $request[1]);
+    }
+
+    public function testBearerModeSendsTheProductKeyOnlyAsAuthorizationHeader(): void
+    {
+        $request = null;
+        $service = $this->makeService(['auth_mode' => 'bearer'], function (string $url, array $headers, string $body) use (&$request): string {
+            $request = [$url, $headers, json_decode($body, true)];
+            return json_encode(['valid' => false, 'error' => 'license_not_found']);
+        });
+
+        $service->activate('KEY-1');
+
+        $this->assertContains('Authorization: Bearer kintai-product-key', $request[1]);
+        $this->assertArrayNotHasKey('api_key', $request[2]);
+        $this->assertSame('KEY-1', $request[2]['license_key']);
+    }
+
+    public function testV2ActivationUsesThePublicProductEndpointAndVerifiesItsToken(): void
+    {
+        $request = null;
+        $service = $this->makeService([
+            'base_url' => 'https://license.test/api/v2/products',
+            'auth_mode' => 'v2',
+            'api_key' => '',
+        ], function (string $url, array $headers, string $body) use (&$request): string {
+            $payload = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+            $request = [$url, $headers, $payload];
+
+            return json_encode([
+                'valid' => true,
+                'status' => 'active',
+                'license_token' => $this->signToken([
+                    'aud' => 'kintai',
+                    'product' => 'kintai',
+                    'instance_id' => $payload['instance_id'],
+                    'exp' => time() + 86400,
+                    'limits' => ['max_stores' => 3, 'bundles' => ['timeoff', 'timeclock']],
+                ]),
+            ], JSON_THROW_ON_ERROR);
+        }, new LicenseTokenVerifier(self::$keypair['public']));
+
+        $result = $service->activate('KEY-1');
+
+        $this->assertTrue($result['valid']);
+        $this->assertSame('https://license.test/api/v2/products/kintai/activate', $request[0]);
+        $this->assertSame(['Content-Type: application/json'], $request[1]);
+        $this->assertSame('KEY-1', $request[2]['license_key']);
+        $this->assertArrayNotHasKey('api_key', $request[2]);
+        $this->assertTrue($service->isConfigured());
+        $this->assertTrue($service->isPaidPlanActive());
+        $this->assertSame(['max_stores' => 3, 'bundles' => ['timeoff', 'timeclock']], $service->entitlements()['limits']);
+    }
+
+    public function testV2ActivationRejectsEntitlementsForAnotherInstance(): void
+    {
+        $service = $this->makeService([
+            'base_url' => 'https://license.test/api/v2/products',
+            'auth_mode' => 'v2',
+            'api_key' => '',
+        ], function (string $url, array $headers, string $body): string {
+            return json_encode([
+                'valid' => true,
+                'license_token' => $this->signToken([
+                    'aud' => 'kintai',
+                    'product' => 'kintai',
+                    'instance_id' => 'different-instance',
+                    'exp' => time() + 86400,
+                ]),
+            ], JSON_THROW_ON_ERROR);
+        }, new LicenseTokenVerifier(self::$keypair['public']));
+
+        $result = $service->activate('KEY-1');
+
+        $this->assertFalse($result['valid']);
+        $this->assertSame('invalid_license_token', $result['error']);
+        $this->assertFalse($service->isPaidPlanActive());
+    }
+
+    public function testV2ActiveEntitlementsStopWorkingAfterTokenExpiry(): void
+    {
+        $service = $this->makeService([
+            'base_url' => 'https://license.test/api/v2/products',
+            'auth_mode' => 'v2',
+            'api_key' => '',
+        ], function (string $url, array $headers, string $body): string {
+            $payload = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+
+            return json_encode([
+                'valid' => true,
+                'license_token' => $this->signToken([
+                    'aud' => 'kintai',
+                    'product' => 'kintai',
+                    'instance_id' => $payload['instance_id'],
+                    'exp' => time() + 86400,
+                ]),
+            ], JSON_THROW_ON_ERROR);
+        }, new LicenseTokenVerifier(self::$keypair['public']));
+
+        $service->activate('KEY-1');
+        $state = json_decode($this->store['license_state'], true, 512, JSON_THROW_ON_ERROR);
+        $state['license_token'] = $this->signToken([
+            'aud' => 'kintai',
+            'product' => 'kintai',
+            'instance_id' => $this->store['license_instance_id'],
+            'exp' => time() - 1,
+        ]);
+        $this->store['license_state'] = json_encode($state, JSON_THROW_ON_ERROR);
+
+        $this->assertFalse($service->isPaidPlanActive());
+    }
+
+    public function testAvailableTiersUsesBearerAndReturnsTheServerCatalog(): void
+    {
+        $request = null;
+        $tiers = [['slug' => 'free', 'name' => 'Free', 'limits' => ['max_stores' => 1]]];
+        $service = $this->makeService([
+            'auth_mode' => 'bearer',
+            'tier_catalog_enabled' => true,
+        ], function (string $url, array $headers, string $body) use (&$request, $tiers): string {
+            $request = [$url, $headers, $body];
+            return json_encode(['product' => ['slug' => 'kintai'], 'tiers' => $tiers]);
+        });
+
+        $catalog = $service->availableTiers();
+
+        $this->assertSame('https://license.test/api/v1/tiers', $request[0]);
+        $this->assertContains('Authorization: Bearer kintai-product-key', $request[1]);
+        $this->assertSame('', $request[2]);
+        $this->assertSame($tiers, $catalog['tiers']);
+        $this->assertNull($catalog['error']);
+    }
+
+    public function testAvailableTiersUsesPublicV2EndpointWithoutProductAuthentication(): void
+    {
+        $request = null;
+        $tiers = [['slug' => 'free', 'name' => 'Free', 'limits' => ['max_stores' => 1]]];
+        $service = $this->makeService([
+            'base_url' => 'https://license.test/api/v2/products',
+            'auth_mode' => 'v2',
+            'api_key' => '',
+            'tier_catalog_enabled' => true,
+        ], function (string $url, array $headers, string $body) use (&$request, $tiers): string {
+            $request = [$url, $headers, $body];
+            return json_encode(['product' => ['slug' => 'kintai'], 'tiers' => $tiers], JSON_THROW_ON_ERROR);
+        });
+
+        $catalog = $service->availableTiers();
+
+        $this->assertSame('https://license.test/api/v2/products/kintai/tiers', $request[0]);
+        $this->assertSame(['Accept: application/json'], $request[1]);
+        $this->assertSame('', $request[2]);
+        $this->assertSame($tiers, $catalog['tiers']);
+        $this->assertNull($catalog['error']);
+    }
+
+    public function testAvailableTiersDoesNothingWhenCatalogIsDisabled(): void
+    {
+        $service = $this->makeService([], function (): never {
+            $this->fail('le transport ne doit pas être appelé quand le catalogue est désactivé');
+        });
+
+        $this->assertNull($service->availableTiers());
     }
 
     public function testActivateWithoutConfiguredServerReturnsError(): void
@@ -303,6 +481,19 @@ final class LicenseClientServiceTest extends TestCase
         $service->activate('KEY-1');
 
         $this->assertSame(['max_stores' => 3, 'max_employees' => 50], $service->entitlements()['limits']);
+    }
+
+    public function testAllowedBundlesAreReadOnlyFromVerifiedPlanEntitlements(): void
+    {
+        $tokenVerifier = new LicenseTokenVerifier(self::$keypair['public']);
+        $token = $this->signToken(['limits' => ['bundles' => ['timeoff', 'timeclock']]]);
+        $service = $this->makeService([], fn(): string => json_encode([
+            'valid' => true, 'status' => 'active', 'license_token' => $token,
+        ]), $tokenVerifier);
+
+        $service->activate('KEY-1');
+
+        $this->assertSame(['timeoff', 'timeclock'], $service->allowedBundles());
     }
 
     public function testEntitlementsNullWithoutAnyToken(): void

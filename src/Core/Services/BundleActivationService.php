@@ -22,6 +22,7 @@ final class BundleActivationService
     public const ACTIVATED  = 'activated';
     public const ALREADY    = 'already';
     public const QUOTA_FULL = 'quota_full';
+    public const NOT_ALLOWED = 'not_allowed';
 
     public function __construct(
         private readonly AppSettingsRepositoryInterface $appSettings,
@@ -57,6 +58,10 @@ final class BundleActivationService
     /** Active le bundle s'il reste de la place dans le quota : ACTIVATED, ALREADY ou QUOTA_FULL. */
     public function activateIfRoom(string $slug): string
     {
+        if (!$this->features->isAllowed($slug)) {
+            return self::NOT_ALLOWED;
+        }
+
         $enabled = $this->enabledSlugs();
         if (in_array($slug, $enabled, true)) {
             return self::ALREADY;

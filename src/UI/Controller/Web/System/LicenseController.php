@@ -50,6 +50,7 @@ final class LicenseController
             'instanceId'       => $this->license->instanceId(),
             'state'            => $this->license->state(),
             'entitlements'     => $this->license->entitlements(),
+            'tierCatalog'      => $this->license->availableTiers(),
             'isPaidActive'     => $this->license->isPaidPlanActive(),
             'maxStores'        => $this->planLimits->maxStores(),
             'currentStores'    => $this->planLimits->currentStoreCount(),
