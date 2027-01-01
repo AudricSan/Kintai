@@ -17,6 +17,7 @@ final class LicenseClientService
     private const SETTING_LICENSE_KEY  = 'license_key';
     private const SETTING_INSTANCE_ID  = 'license_instance_id';
     private const SETTING_STATE        = 'license_state';
+    private const SETTING_CLAIM_NONCE  = 'license_claim_nonce';
 
     /** @var (callable(string, array, string): ?string)|null Transport injectable pour les tests, remplace HttpFetcher. */
     private $transport;
@@ -130,16 +131,18 @@ final class LicenseClientService
         if ($checkedAt === 0) {
             return true;
         }
-        $intervalSeconds = max(1, (int) ($this->config['check_interval_hours'] ?? 24)) * 3600;
+        $intervalSeconds = max(1, (int) ($this->config['check_interval_hours'] ?? 120)) * 3600;
         return (time() - $checkedAt) >= $intervalSeconds;
     }
 
     /** Revalide auprès du serveur si le dernier contact est trop ancien — appelé au chargement de /admin/license pour ne pas dépendre uniquement du cron. No-op si aucune clé n'est enregistrée ou si l'état est encore frais. */
-    public function refreshIfStale(): void
+    public function refreshIfStale(): ?array
     {
         if ($this->licenseKey() !== null && $this->isStale()) {
-            $this->refresh();
+            return $this->refresh();
         }
+
+        return null;
     }
 
     /**
@@ -147,6 +150,8 @@ final class LicenseClientService
      * dernier contact serveur a confirmé la licence, ou si l'instance est
      * encore dans la période de grâce hors-ligne suivant la dernière
      * confirmation (serveur injoignable lors des tentatives suivantes).
+     * En v2, cette période est celle du jeton signé (7 jours maximum) :
+     * au-delà de son exp, plan gratuit, même si le serveur est injoignable.
      */
     public function isPaidPlanActive(): bool
     {
@@ -159,22 +164,20 @@ final class LicenseClientService
             return false;
         }
 
-        if (($state['status'] ?? null) === 'active') {
-            if ($this->authMode() === 'v2') {
-                $entitlements = $this->entitlements();
-                return $entitlements !== null
-                    && is_numeric($entitlements['exp'] ?? null)
-                    && (int) $entitlements['exp'] > time();
-            }
+        $status = $state['status'] ?? null;
 
+        if ($this->authMode() === 'v2' && in_array($status, ['active', 'degraded'], true)) {
+            $entitlements = $this->entitlements();
+            return $entitlements !== null
+                && is_numeric($entitlements['exp'] ?? null)
+                && (int) $entitlements['exp'] > time();
+        }
+
+        if ($status === 'active') {
             return true;
         }
 
-        if (($state['status'] ?? null) === 'degraded') {
-            if ($this->authMode() === 'v2' && $this->entitlements() === null) {
-                return false;
-            }
-
+        if ($status === 'degraded') {
             $lastValidAt = (int) ($state['last_valid_at'] ?? 0);
             $graceSeconds = max(0, (int) ($this->config['grace_period_days'] ?? 0)) * 86400;
             return $lastValidAt > 0 && (time() - $lastValidAt) < $graceSeconds;
@@ -243,6 +246,80 @@ final class LicenseClientService
         }
 
         return $payload;
+    }
+
+    /** Nonce de récupération d'achat (64 hex) : créé à la demande, gardé jusqu'à la récupération de la licence. */
+    public function claimNonce(): string
+    {
+        $nonce = $this->pendingClaimNonce();
+        if ($nonce === null) {
+            $nonce = bin2hex(random_bytes(32));
+            $this->appSettings->set(self::SETTING_CLAIM_NONCE, $nonce);
+        }
+
+        return $nonce;
+    }
+
+    /** Le nonce existant, sans en créer un. */
+    public function pendingClaimNonce(): ?string
+    {
+        $nonce = $this->appSettings->get(self::SETTING_CLAIM_NONCE);
+        return $nonce !== null && $nonce !== '' ? $nonce : null;
+    }
+
+    public function clearClaimNonce(): void
+    {
+        $this->appSettings->set(self::SETTING_CLAIM_NONCE, '');
+    }
+
+    /**
+     * Lien de la boutique du serveur de licence (page /buy), avec l'instance et le nonce de récupération.
+     * Le serveur web est le base_url sans le suffixe /api/v2/products ; à défaut, scheme://host[:port].
+     */
+    public function shopUrl(?string $tierSlug = null): string
+    {
+        $baseUrl = rtrim((string) $this->config['base_url'], '/');
+        if (preg_match('#/api/v2/products$#', $baseUrl) === 1) {
+            $web = substr($baseUrl, 0, -strlen('/api/v2/products'));
+        } else {
+            $parts = parse_url($baseUrl);
+            $web = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        }
+
+        $query = ($tierSlug !== null && $tierSlug !== '' ? ['tier' => $tierSlug] : [])
+            + ['instance' => $this->instanceId(), 'claim' => $this->claimNonce()];
+
+        return $web . '/buy/' . rawurlencode((string) ($this->config['product_slug'] ?? '')) . '?' . http_build_query($query);
+    }
+
+    /**
+     * Récupère la clé d'une licence payée sur la boutique (POST /claim, v2 uniquement).
+     *
+     * @return array{license_key?: string, error?: string} error : claim_not_found (paiement pas encore reçu), server_unreachable…
+     */
+    public function claim(): array
+    {
+        if (!$this->isConfigured() || $this->authMode() !== 'v2') {
+            return ['error' => 'server_not_configured'];
+        }
+        $nonce = $this->pendingClaimNonce();
+        if ($nonce === null) {
+            return ['error' => 'claim_not_found'];
+        }
+
+        $headers = ['Content-Type: application/json'];
+        $body = json_encode(['instance_id' => $this->instanceId(), 'claim' => $nonce], JSON_THROW_ON_ERROR);
+        $url = $this->endpointUrl('claim');
+        $response = $this->transport !== null
+            ? ($this->transport)($url, $headers, $body)
+            : $this->http->post($url, $headers, $body, 10);
+
+        $decoded = $response === null ? null : json_decode($response, true);
+        if (is_array($decoded) && is_string($decoded['license_key'] ?? null) && $decoded['license_key'] !== '') {
+            return ['license_key' => $decoded['license_key']];
+        }
+
+        return ['error' => is_array($decoded) && ($decoded['error'] ?? null) === 'claim_not_found' ? 'claim_not_found' : 'server_unreachable'];
     }
 
     /** Active une clé de licence sur cette instance (POST /activate). */
@@ -322,12 +399,14 @@ final class LicenseClientService
             ? ($this->transport)($url, $headers, $body)
             : $this->http->post($url, $headers, $body, 10);
 
-        if ($response === null) {
+        $decoded = $response === null ? null : json_decode($response, true);
+        // Seule une réponse explicite du serveur ({"valid": bool}) change l'état : page HTML, portail captif ou
+        // erreur sans ce champ comptent comme serveur injoignable, pour ne jamais couper un plan payé par erreur.
+        if (!is_array($decoded) || !is_bool($decoded['valid'] ?? null)) {
             return ['valid' => false, 'error' => 'server_unreachable'];
         }
 
-        $decoded = json_decode($response, true);
-        return is_array($decoded) ? $decoded : ['valid' => false, 'error' => 'invalid_response'];
+        return $decoded;
     }
 
     private function endpointUrl(string $endpoint): string
