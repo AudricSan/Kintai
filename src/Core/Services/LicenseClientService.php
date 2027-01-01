@@ -324,12 +324,14 @@ final class LicenseClientService
             ? ($this->transport)($url, $headers, $body)
             : $this->http->post($url, $headers, $body, 10);
 
-        if ($response === null) {
+        $decoded = $response === null ? null : json_decode($response, true);
+        // Seule une réponse explicite du serveur ({"valid": bool}) change l'état : page HTML, portail captif ou
+        // erreur sans ce champ comptent comme serveur injoignable, pour ne jamais couper un plan payé par erreur.
+        if (!is_array($decoded) || !is_bool($decoded['valid'] ?? null)) {
             return ['valid' => false, 'error' => 'server_unreachable'];
         }
 
-        $decoded = json_decode($response, true);
-        return is_array($decoded) ? $decoded : ['valid' => false, 'error' => 'invalid_response'];
+        return $decoded;
     }
 
     private function endpointUrl(string $endpoint): string
