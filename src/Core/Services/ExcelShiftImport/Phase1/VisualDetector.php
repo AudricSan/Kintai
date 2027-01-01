@@ -185,26 +185,87 @@ final class VisualDetector
         return null;
     }
 
-    private function toIsoDate(string $raw, ?int $targetYear, ?int $targetMonth): string
+    /**
+     * Dates lues dans les cellules date des blocs, une entrée par bloc : {y, m, d}, ou null si illisible.
+     * m et y valent null quand la cellule ne contient que le jour ou une date < 2000.
+     *
+     * @param Worksheet[] $sheets
+     * @return list<array{y: ?int, m: ?int, d: int}|null>
+     */
+    public function collectDates(array $sheets): array
     {
+        $out = [];
+        foreach ($sheets as $sheet) {
+            for ($blockStart = 1; $blockStart <= $sheet->getHighestRow(); $blockStart += $this->blockSize) {
+                $raw = $this->findDateInBlock($sheet, $blockStart);
+                if ($raw !== null) { $out[] = self::rawParts($raw); }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Décompose une valeur de cellule. m/y valent null si la cellule ne contient que le jour
+     * (ex. « 3 », lu par Excel comme 1900-01-03) ou une date antérieure à 2000. null si illisible.
+     *
+     * @return array{y: ?int, m: ?int, d: int}|null
+     */
+    private static function rawParts(string $raw): ?array
+    {
+        $raw = trim($raw);
         if (is_numeric($raw)) {
             try {
-                $dt      = ExcelDate::excelToDateTimeObject((float) $raw);
-                $dateIso = $dt->format('Y-m-d');
+                $dt = ExcelDate::excelToDateTimeObject((float) $raw);
             } catch (\Exception) {
-                $dateIso = date('Y-m-d');
+                return null;
             }
-        } else {
-            $ts      = strtotime($raw);
-            $dateIso = $ts !== false ? date('Y-m-d', $ts) : date('Y-m-d');
+            $y = (int) $dt->format('Y');
+            return $y < 2000
+                ? ['y' => null, 'm' => null, 'd' => (int) $dt->format('j')]
+                : ['y' => $y, 'm' => (int) $dt->format('n'), 'd' => (int) $dt->format('j')];
+        }
+        if (preg_match('/^(\d{1,2})月(\d{1,2})日?/u', $raw, $m)) {
+            return ['y' => null, 'm' => (int) $m[1], 'd' => (int) $m[2]];
+        }
+        if (preg_match('/^(\d{1,2})日?$/u', $raw, $m)) {
+            return ['y' => null, 'm' => null, 'd' => (int) $m[1]];
+        }
+        $ts = strtotime($raw);
+        if ($ts === false) { return null; }
+        if ((int) date('Y', $ts) < 2000) {
+            return ['y' => null, 'm' => null, 'd' => (int) date('j', $ts)];
+        }
+        return ['y' => (int) date('Y', $ts), 'm' => (int) date('n', $ts), 'd' => (int) date('j', $ts)];
+    }
+
+    /**
+     * Mois et jour de la cellule, année déduite du mois cible : le mois cible et ses deux voisins
+     * (fin du mois précédent, début du suivant dans les feuilles hebdomadaires) sont conservés avec
+     * la bonne année ; tout autre mois est ramené au mois cible (saisie erronée), jour conservé.
+     */
+    private function toIsoDate(string $raw, ?int $targetYear, ?int $targetMonth): string
+    {
+        $p = self::rawParts($raw) ?? ['y' => null, 'm' => null, 'd' => (int) date('j')];
+
+        if ($targetYear === null || $targetMonth === null) {
+            return sprintf('%04d-%02d-%02d', $p['y'] ?? (int) date('Y'), $p['m'] ?? (int) date('n'), $p['d']);
         }
 
-        if ($targetYear !== null && $targetMonth !== null) {
-            [, , $day] = explode('-', $dateIso);
-            $dateIso   = sprintf('%04d-%02d-%s', $targetYear, $targetMonth, $day);
+        $year = $targetYear;
+        $mon  = $targetMonth;
+        if ($p['m'] !== null) {
+            $prev = $targetMonth === 1 ? 12 : $targetMonth - 1;
+            $next = $targetMonth === 12 ? 1 : $targetMonth + 1;
+            if ($p['m'] === $prev) {
+                $mon  = $prev;
+                $year = $targetMonth === 1 ? $targetYear - 1 : $targetYear;
+            } elseif ($p['m'] === $next) {
+                $mon  = $next;
+                $year = $targetMonth === 12 ? $targetYear + 1 : $targetYear;
+            }
         }
 
-        return $dateIso;
+        return sprintf('%04d-%02d-%02d', $year, $mon, $p['d']);
     }
 
     /**

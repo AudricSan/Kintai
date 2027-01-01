@@ -10,6 +10,13 @@ use kintai\UI\Components\Modal;
 /** @var array  $all_users */
 /** @var string $import_month  YYYY-MM si l'import couvre un seul mois, '' sinon */
 /** @var array  $store         informations du store courant */
+/** @var array  $target        {year, month, source: filename|estimated|manual, doubt} */
+/** @var string $backup_name   copie sauvegardée du fichier (pour « Recalculer ») */
+/** @var array  $deletion      {count, by_month, risky} shifts existants qui seront supprimés */
+/** @var array  $date_months   mois => nombre d'entrées */
+/** @var bool   $date_suspect  plusieurs mois ou date lointaine */
+/** @var bool   $far_dates */
+/** @var bool   $month_doubt   case « mois vérifié » obligatoire */
 
 /* ── Statistiques d'import ─────────────────────── */
 $matched         = count(array_filter($entries, fn($e) => ($e['user_id'] ?? 0) > 0));
@@ -39,6 +46,37 @@ if ($excelDuplicates > 0) echo Alert::make('⚠️ ' . __('excel_duplicates_warn
 if ($exactMatches > 0)    echo Alert::make('✅ ' . __('db_exact_match_warning', ['n' => $exactMatches]))->info()->render();
 if ($overlaps > 0)        echo Alert::make('🔄 ' . __('import_overlap_auto', ['n' => $overlaps]))->info()->render();
 ?>
+
+<?php
+$targetYm = sprintf('%04d-%02d', $target['year'], $target['month']);
+if ($deletion['count'] > 0) {
+    $parts = [];
+    foreach ($deletion['by_month'] as $ym => $n) { $parts[] = $ym . ' : ' . $n; }
+    $msg   = __('import_deletions_notice', ['n' => $deletion['count'], 'months' => implode(', ', $parts)]);
+    echo ($deletion['risky'] ? Alert::make($msg)->warning() : Alert::make($msg)->info())->render();
+}
+if ($date_suspect) {
+    $detail = [];
+    if (count($date_months) > 1) {
+        $list = [];
+        foreach ($date_months as $ym => $n) { $list[] = $ym . ' (' . $n . ')'; }
+        $detail[] = __('import_dates_multi_months', ['months' => implode(', ', $list)]);
+    }
+    if ($far_dates) { $detail[] = __('import_dates_far'); }
+    echo Alert::make(__('import_dates_check', ['detail' => implode(' ; ', $detail)]))->warning()->render();
+}
+?>
+
+<!-- ── Mois importé : affichage, sélecteur, « Recalculer » (relit la copie enregistrée, sans nouvel envoi) ── -->
+<form method="POST" action="<?= route_url('admin.shifts.import') ?>" class="form-group form-group--inline">
+    <?= csrf_field() ?>
+    <input type="hidden" name="store_id" value="<?= (int) $store_id ?>">
+    <input type="hidden" name="backup_name" value="<?= htmlspecialchars($backup_name) ?>">
+    <strong><?= __('import_month_label', ['month' => $targetYm]) ?></strong>
+    <span class="text-sm-muted">(<?= __('import_month_source_' . $target['source']) ?>)</span>
+    <input type="month" name="target_month" value="<?= htmlspecialchars($targetYm) ?>" class="form-control import-time-input" required aria-label="<?= htmlspecialchars(__('import_month_select')) ?>">
+    <?= Button::make(__('import_recalculate'))->submit()->render() ?>
+</form>
 
 <?php
 /* Barre de filtres */
@@ -71,6 +109,9 @@ if ($unmatched > 0)       $filterTypes[] = ['key' => 'unassigned', 'icon' => '�
     <?= csrf_field() ?>
     <input type="hidden" name="store_id"    value="<?= (int) $store_id ?>">
     <input type="hidden" name="shifts_json" id="shifts_json" value="">
+    <input type="hidden" name="backup_name" value="<?= htmlspecialchars($backup_name) ?>">
+    <input type="hidden" name="target_month" value="<?= htmlspecialchars($targetYm) ?>">
+    <input type="hidden" name="month_source" value="<?= htmlspecialchars($target['source']) ?>">
 
     <div class="card">
         <div class="table-wrap">
@@ -191,6 +232,23 @@ if ($unmatched > 0)       $filterTypes[] = ['key' => 'unassigned', 'icon' => '�
             </table>
         </div>
     </div>
+
+    <?php if ($deletion['risky']): ?>
+    <div class="form-group">
+        <label class="form-check">
+            <input type="checkbox" name="confirm_deletions" value="1" required>
+            <?= __('import_deletions_confirm', ['n' => $deletion['count']]) ?>
+        </label>
+    </div>
+    <?php endif; ?>
+    <?php if ($month_doubt): ?>
+    <div class="form-group">
+        <label class="form-check">
+            <input type="checkbox" name="confirm_month" value="1" required>
+            <?= __('import_month_confirm') ?>
+        </label>
+    </div>
+    <?php endif; ?>
 
     <!-- ── Actions ──────────────────────────────── -->
     <div class="import-preview-actions">
