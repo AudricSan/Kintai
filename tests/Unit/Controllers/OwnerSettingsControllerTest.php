@@ -333,6 +333,9 @@ final class OwnerSettingsControllerTest extends TestCase
     {
         $dir = sys_get_temp_dir() . '/kintai-owner-tz-' . uniqid();
         mkdir($dir);
+        // Le contrôleur n'écrit rien si le fuseau ne change pas : partir d'UTC, quel que soit le date.timezone du poste.
+        $previousTimezone = date_default_timezone_get();
+        date_default_timezone_set('UTC');
         try {
             $_POST = ['app_timezone' => 'Asia/Tokyo'];
             $response = $this->makeControllerWithTimezone($dir)->save(new Request());
@@ -344,6 +347,7 @@ final class OwnerSettingsControllerTest extends TestCase
             @rmdir($dir);
             unset($_ENV['APP_TIMEZONE'], $_SERVER['APP_TIMEZONE']);
             putenv('APP_TIMEZONE');
+            date_default_timezone_set($previousTimezone);
         }
     }
 
