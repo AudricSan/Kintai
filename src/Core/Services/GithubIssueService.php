@@ -98,12 +98,10 @@ final class GithubIssueService
         $body = curl_exec($ch);
         if ($body === false) {
             $error = curl_error($ch);
-            curl_close($ch);
             Log::warning('github_issue_curl_failed', ['curl_error' => $error]);
             return null;
         }
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($status >= 400) {
             Log::warning('github_issue_http_error', ['status' => $status, 'body' => $body]);
