@@ -119,6 +119,31 @@ final class LicenseControllerTest extends TestCase
         $this->assertSame('', $this->store['license_key'] ?? null);
     }
 
+    public function testClaimSuccessActivatesTheKeyAndClearsTheNonce(): void
+    {
+        $controller = $this->makeController(['auth_mode' => 'v2', 'product_slug' => 'kintai'], fn(string $url): string => str_ends_with($url, '/claim')
+            ? json_encode(['license_key' => 'KEY-PAID'])
+            : json_encode(['valid' => false, 'error' => 'invalid_license_token']));
+        $this->store['license_claim_nonce'] = str_repeat('a', 64);
+
+        $response = $controller->claim(new Request());
+
+        $this->assertSame('KEY-PAID', $this->store['license_key'] ?? null, 'activate() est appelé avec la clé récupérée');
+        $this->assertSame('', $this->store['license_claim_nonce']);
+        $this->assertSame(302, $response->status());
+    }
+
+    public function testClaimNotFoundRedirectsToClaimPendingAndKeepsTheNonce(): void
+    {
+        $controller = $this->makeController(['auth_mode' => 'v2', 'product_slug' => 'kintai'], fn(): string => json_encode(['error' => 'claim_not_found']));
+        $this->store['license_claim_nonce'] = str_repeat('a', 64);
+
+        $response = $controller->claim(new Request());
+
+        $this->assertStringContainsString('error=claim_pending', (string) $response->headers()['Location']);
+        $this->assertSame(str_repeat('a', 64), $this->store['license_claim_nonce']);
+    }
+
     private function ensureViewFile(string $view): void
     {
         $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . str_replace('.', DIRECTORY_SEPARATOR, $view) . '.php';
