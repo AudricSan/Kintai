@@ -9,7 +9,14 @@ use PHPUnit\Framework\TestCase;
 /** config/license_server.php : serveur officiel par défaut, chaque valeur remplaçable dans .env. */
 final class LicenseServerConfigTest extends TestCase
 {
-    private const KEYS = ['LICENSE_SERVER_URL', 'LICENSE_SERVER_API_KEY', 'LICENSE_SERVER_PUBLIC_KEY_B64'];
+    private const KEYS = [
+        'LICENSE_SERVER_URL',
+        'LICENSE_SERVER_PRODUCT_SLUG',
+        'LICENSE_SERVER_API_KEY',
+        'LICENSE_SERVER_PUBLIC_KEY_B64', // ignorée : la clé publique est figée
+        'LICENSE_SERVER_AUTH_MODE',
+        'LICENSE_SERVER_TIER_CATALOG_ENABLED',
+    ];
 
     /** @var array<string, mixed> */
     private array $saved = [];
@@ -44,19 +51,53 @@ final class LicenseServerConfigTest extends TestCase
         $_ENV['LICENSE_SERVER_URL'] = ''; // comme .env.example : vide = valeur officielle
         $config = $this->config();
 
-        $this->assertStringStartsWith('https://', $config['base_url']);
-        $this->assertStringStartsWith('lm_', $config['api_key']);
+        $this->assertSame('https://licence.audricrosier.be/api/v2/products', $config['base_url']);
+        $this->assertSame('kintai', $config['product_slug']);
+        $this->assertSame('', $config['api_key']);
         $this->assertStringContainsString('BEGIN PUBLIC KEY', (string) $config['public_key_pem']);
+        $this->assertSame('v2', $config['auth_mode']);
+        $this->assertTrue($config['tier_catalog_enabled']);
     }
 
     public function testEachValueCanBeOverriddenInTheEnvironment(): void
     {
-        $_ENV['LICENSE_SERVER_URL'] = 'https://licences.example.test/api/v1/';
+        $_ENV['LICENSE_SERVER_URL'] = 'https://licences.example.test/api/v2/products/';
         $_ENV['LICENSE_SERVER_API_KEY'] = 'lm_private';
+        $_ENV['LICENSE_SERVER_PRODUCT_SLUG'] = 'kintai-test';
+        $_ENV['LICENSE_SERVER_AUTH_MODE'] = 'v2';
+        $_ENV['LICENSE_SERVER_TIER_CATALOG_ENABLED'] = 'true';
         $config = $this->config();
 
-        $this->assertSame('https://licences.example.test/api/v1', $config['base_url']);
+        $this->assertSame('https://licences.example.test/api/v2/products', $config['base_url']);
+        $this->assertSame('kintai-test', $config['product_slug']);
         $this->assertSame('lm_private', $config['api_key']);
-        $this->assertNotNull($config['public_key_pem'], 'clé publique non remplacée : la valeur officielle reste');
+        $this->assertSame('v2', $config['auth_mode']);
+        $this->assertTrue($config['tier_catalog_enabled']);
+    }
+
+    public function testThePublicKeyCannotBeReplacedThroughTheEnvironment(): void
+    {
+        $official = $this->config()['public_key_pem'];
+        $_ENV['LICENSE_SERVER_PUBLIC_KEY_B64'] = base64_encode('-----BEGIN PUBLIC KEY-----autre-----END PUBLIC KEY-----');
+
+        $this->assertStringContainsString('BEGIN PUBLIC KEY', (string) $official);
+        $this->assertSame($official, $this->config()['public_key_pem']);
+    }
+
+    public function testTheConfigHasNoBypassSwitch(): void
+    {
+        $this->assertArrayNotHasKey('bypass', $this->config());
+    }
+
+    public function testOldLegacySettingCannotBreakTheOfficialV2Endpoint(): void
+    {
+        $_ENV['LICENSE_SERVER_URL'] = '';
+        $_ENV['LICENSE_SERVER_AUTH_MODE'] = 'legacy';
+        $_ENV['LICENSE_SERVER_API_KEY'] = 'obsolete-key';
+
+        $config = $this->config();
+
+        $this->assertSame('v2', $config['auth_mode']);
+        $this->assertSame('kintai', $config['product_slug']);
     }
 }

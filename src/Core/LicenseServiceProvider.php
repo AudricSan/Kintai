@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kintai\Core;
 
 use kintai\Core\Repositories\AppSettingsRepositoryInterface;
+use kintai\Core\Services\LicenseClientService;
 
 final class LicenseServiceProvider extends ServiceProvider
 {
@@ -16,7 +17,8 @@ final class LicenseServiceProvider extends ServiceProvider
     public function register(): void
     {
         $enabledFeatures = $this->loadEnabledFeatures();
-        $this->container->instance(FeatureManager::class, new FeatureManager($enabledFeatures));
+        $allowedFeatures = $this->loadAllowedFeatures();
+        $this->container->instance(FeatureManager::class, new FeatureManager($enabledFeatures, $allowedFeatures));
     }
 
     /**
@@ -61,6 +63,21 @@ final class LicenseServiceProvider extends ServiceProvider
         try {
             return $this->container->make(AppSettingsRepositoryInterface::class)->get(self::SETTINGS_KEY);
         } catch (\Illuminate\Database\QueryException|\PDOException) {
+            return null;
+        }
+    }
+
+    /** @return list<string>|null */
+    private function loadAllowedFeatures(): ?array
+    {
+        if (!$this->container->has(LicenseClientService::class)) {
+            return null;
+        }
+
+        try {
+            return $this->container->make(LicenseClientService::class)->allowedBundles();
+        } catch (\Illuminate\Database\QueryException|\PDOException) {
+            // L'application peut démarrer avant les migrations de la base.
             return null;
         }
     }

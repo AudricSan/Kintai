@@ -46,11 +46,11 @@ final class BundleActivationServiceTest extends TestCase
     }
 
     /** @param list<string> $enabled */
-    private function service(array $enabled, ?AppSettingsRepositoryInterface $settings = null): BundleActivationService
+    private function service(array $enabled, ?AppSettingsRepositoryInterface $settings = null, ?array $allowed = null): BundleActivationService
     {
         return new BundleActivationService(
             $settings ?? $this->createStub(AppSettingsRepositoryInterface::class),
-            new FeatureManager($enabled),
+            new FeatureManager($enabled, $allowed),
             new BundleDiscoveryService(self::$bundlesDir),
             new PlanLimitService(
                 $this->createStub(StoreRepositoryInterface::class),
@@ -77,6 +77,17 @@ final class BundleActivationServiceTest extends TestCase
 
         $this->assertSame(BundleActivationService::QUOTA_FULL, $service->activateIfRoom('activation-e'));
         $this->assertSame(BundleActivationService::ALREADY, $service->activateIfRoom('activation-a'));
+    }
+
+    public function testAPlanCannotActivateBundlesOutsideItsAllowlist(): void
+    {
+        $settings = $this->createMock(AppSettingsRepositoryInterface::class);
+        $settings->expects($this->never())->method('set');
+
+        $this->assertSame(
+            BundleActivationService::NOT_ALLOWED,
+            $this->service([], $settings, ['activation-a'])->activateIfRoom('activation-b'),
+        );
     }
 
     public function testAboveTheQuotaOnlyAdditionsAreRefused(): void

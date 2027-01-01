@@ -32,11 +32,19 @@ final class LicenseTokenVerifier
             return null;
         }
 
-        $parts = explode('.', $token, 2);
-        if (count($parts) !== 2) {
+        // JWT standard (firebase/php-jwt côté LicenseManager) : header.payload.signature, signature RS256 sur "header.payload".
+        $parts = explode('.', $token);
+        if (count($parts) !== 3) {
             return null;
         }
-        [$encodedPayload, $encodedSignature] = $parts;
+        [$encodedHeader, $encodedPayload, $encodedSignature] = $parts;
+
+        $headerJson = self::base64UrlDecode($encodedHeader);
+        $header = $headerJson === false ? null : json_decode($headerJson, true);
+        // Seul RS256 est accepté : jamais "none" ni un algorithme choisi par le jeton lui-même.
+        if (!is_array($header) || ($header['alg'] ?? null) !== 'RS256') {
+            return null;
+        }
 
         $signature = self::base64UrlDecode($encodedSignature);
         if ($signature === false) {
@@ -48,7 +56,7 @@ final class LicenseTokenVerifier
             return null;
         }
 
-        if (openssl_verify($encodedPayload, $signature, $publicKey, OPENSSL_ALGO_SHA256) !== 1) {
+        if (openssl_verify($encodedHeader . '.' . $encodedPayload, $signature, $publicKey, OPENSSL_ALGO_SHA256) !== 1) {
             return null;
         }
 

@@ -33,6 +33,15 @@ final class LicenseServiceProviderTest extends TestCase
         $this->assertFalse($features->isEnabled('messaging'));
     }
 
+    public function testFeatureManagerCanLimitEnabledBundlesToLicenseAllowlist(): void
+    {
+        $features = new FeatureManager(['timeoff', 'timeclock', 'messaging'], ['timeoff', 'timeclock']);
+
+        $this->assertTrue($features->isEnabled('timeoff'));
+        $this->assertFalse($features->isEnabled('messaging'));
+        $this->assertSame(['timeoff', 'timeclock'], $features->getEnabledFeatures());
+    }
+
     public function testFallsBackToConfigFileWhenNoAppSettingsValueStored(): void
     {
         $container = new Container();

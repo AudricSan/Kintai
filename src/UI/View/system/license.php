@@ -9,7 +9,9 @@ use kintai\UI\Components\Flash;
  * @var string|null $licenseKey
  * @var string      $instanceId
  * @var array|null  $state
+ * @var array|null  $offline
  * @var array|null  $entitlements
+ * @var array|null  $tierCatalog
  * @var bool        $isPaidActive
  * @var int|null    $maxStores
  * @var int         $currentStores
@@ -51,6 +53,15 @@ ob_start();
         <?= Badge::make(__('license_status_degraded'))->warning()->render() ?>
     <?php endif; ?>
 </p>
+<?php if ($offline !== null): ?>
+    <p class="mb-sm"><?= Badge::make(__('license_offline'))->info()->render() ?></p>
+    <ul class="text-sm">
+        <?php if (!empty($offline['plan_tier'])): ?>
+            <li><?= __('license_plan_tier') ?> : <?= htmlspecialchars((string) $offline['plan_tier']) ?></li>
+        <?php endif; ?>
+        <li><?= __('license_expires_at') ?> : <?= htmlspecialchars(date('d/m/Y', (int) $offline['exp'])) ?></li>
+    </ul>
+<?php endif; ?>
 <?php if (!$isPaidActive): ?>
     <p class="text-muted text-sm">
         <?= __('license_free_plan_limits') ?>
@@ -168,4 +179,58 @@ $activateCard = Card::make()->header(__('license_activate_title'))->body(ob_get_
     <?= $statusCard ?>
     <?= $limitsCard ?>
     <?= $activateCard ?>
+    <?php if ($tierCatalog !== null): ?>
+        <?php ob_start(); ?>
+        <?php if ($tierCatalog['error'] !== null): ?>
+            <p class="text-danger">
+                <?= match ($tierCatalog['error']) {
+                    'server_not_configured' => __('license_server_not_configured'),
+                    'server_unreachable' => __('license_server_unreachable'),
+                    'catalog_requires_v2' => __('license_catalog_requires_v2'),
+                    default => __('license_catalog_invalid'),
+                } ?>
+            </p>
+        <?php elseif ($tierCatalog['tiers'] === []): ?>
+            <p class="text-muted text-sm"><?= __('license_catalog_empty') ?></p>
+        <?php else: ?>
+            <ul class="text-sm">
+                <?php foreach ($tierCatalog['tiers'] as $tier): ?>
+                    <li>
+                        <strong><?= htmlspecialchars((string) ($tier['name'] ?? '')) ?></strong>
+                        <?php if (is_string($tier['formatted_price'] ?? null)): ?>
+                            — <?= htmlspecialchars($tier['formatted_price']) ?>
+                        <?php else: ?>
+                            — <?= __('license_catalog_price_unset') ?>
+                        <?php endif; ?>
+                        <?php if (is_array($tier['limits'] ?? null) && $tier['limits'] !== []): ?>
+                            <ul>
+                                <?php foreach ($tier['limits'] as $key => $value): ?>
+                                    <?php
+                                    $label = match ((string) $key) {
+                                        'max_stores' => __('license_limit_stores_label'),
+                                        'max_employees' => __('license_limit_employees_label'),
+                                        'max_bundles', 'bundles' => __('license_limit_bundles_label'),
+                                        default => ucfirst(str_replace('_', ' ', (string) $key)),
+                                    };
+                                    if (is_array($value)) {
+                                        $valueText = $value === ['*'] ? __('license_catalog_all_bundles') : implode(', ', array_map('strval', $value));
+                                    } elseif ($value === null || $value === '') {
+                                        $valueText = __('license_catalog_unlimited');
+                                    } elseif (is_scalar($value)) {
+                                        $valueText = (string) $value;
+                                    } else {
+                                        continue;
+                                    }
+                                    ?>
+                                    <li><?= htmlspecialchars($label) ?> : <?= htmlspecialchars($valueText) ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+        <?php $tierCatalogCard = Card::make()->header(__('license_catalog_title'))->body(ob_get_clean())->attrs(['class' => 'settings-grid__full'])->render(); ?>
+        <?= $tierCatalogCard ?>
+    <?php endif; ?>
 </div>

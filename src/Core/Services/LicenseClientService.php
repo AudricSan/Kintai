@@ -9,11 +9,8 @@ use kintai\Core\Repositories\AppSettingsRepositoryInterface;
 /**
  * Client du serveur de licence distant (projet séparé "License Manager", API
  * consommée via sdk/php/LicenseClient.php côté serveur — voir son README).
- * N'effectue jamais d'appel réseau tant qu'aucune clé de licence n'est saisie
- * (`app_settings.license_key`) : le plan gratuit reste utilisable hors-ligne,
- * sans dépendance à ce service. `PlanLimitService::isPaidPlanActive()`
- * (lecture pure, sans réseau) est la seule méthode que le reste de l'app
- * consulte pour savoir si les limites du plan gratuit doivent être levées.
+ * Les appels d'activation n'ont lieu qu'après saisie d'une clé de licence.
+ * Le catalogue distant est interrogé uniquement si sa configuration l'active.
  */
 final class LicenseClientService
 {
@@ -30,13 +27,69 @@ final class LicenseClientService
         private readonly HttpFetcher $http = new HttpFetcher(),
         ?callable $transport = null,
         private readonly LicenseTokenVerifier $tokenVerifier = new LicenseTokenVerifier(null),
+        private readonly ?string $offlineTokenPath = null,
     ) {
         $this->transport = $transport;
     }
 
     public function isConfigured(): bool
     {
-        return $this->config['base_url'] !== '' && $this->config['api_key'] !== '';
+        if (($this->config['base_url'] ?? '') === '') {
+            return false;
+        }
+
+        return $this->authMode() === 'v2'
+            ? trim((string) ($this->config['product_slug'] ?? '')) !== ''
+            : trim((string) ($this->config['api_key'] ?? '')) !== '';
+    }
+
+    /**
+     * Lit le catalogue du produit authentifié. Null signifie que le catalogue
+     * n'est pas activé pour cette instance.
+     *
+     * @return array{tiers: list<array<string, mixed>>, error: string|null}|null
+     */
+    public function availableTiers(): ?array
+    {
+        if (!($this->config['tier_catalog_enabled'] ?? false)) {
+            return null;
+        }
+        if (!$this->isConfigured()) {
+            return ['tiers' => [], 'error' => 'server_not_configured'];
+        }
+        $authMode = $this->authMode();
+        if ($authMode === 'legacy') {
+            return ['tiers' => [], 'error' => 'catalog_requires_v2'];
+        }
+
+        $url = $this->endpointUrl('tiers');
+        $headers = ['Accept: application/json'];
+        if ($authMode === 'bearer') {
+            $headers[] = 'Authorization: Bearer ' . $this->config['api_key'];
+        }
+        $response = $this->transport !== null
+            ? ($this->transport)($url, $headers, '')
+            : $this->http->get($url, $headers, 10);
+
+        if ($response === null) {
+            return ['tiers' => [], 'error' => 'server_unreachable'];
+        }
+
+        $decoded = json_decode($response, true);
+        if (!is_array($decoded) || !is_array($decoded['tiers'] ?? null)) {
+            return ['tiers' => [], 'error' => 'invalid_response'];
+        }
+        if ($authMode === 'v2' && ($decoded['product']['slug'] ?? null) !== $this->config['product_slug']) {
+            return ['tiers' => [], 'error' => 'invalid_response'];
+        }
+
+        foreach ($decoded['tiers'] as $tier) {
+            if (!is_array($tier)) {
+                return ['tiers' => [], 'error' => 'invalid_response'];
+            }
+        }
+
+        return ['tiers' => array_values($decoded['tiers']), 'error' => null];
     }
 
     public function licenseKey(): ?string
@@ -97,7 +150,7 @@ final class LicenseClientService
      */
     public function isPaidPlanActive(): bool
     {
-        if ($this->isBypassed()) {
+        if ($this->offlineLicense() !== null) {
             return true;
         }
 
@@ -107,10 +160,21 @@ final class LicenseClientService
         }
 
         if (($state['status'] ?? null) === 'active') {
+            if ($this->authMode() === 'v2') {
+                $entitlements = $this->entitlements();
+                return $entitlements !== null
+                    && is_numeric($entitlements['exp'] ?? null)
+                    && (int) $entitlements['exp'] > time();
+            }
+
             return true;
         }
 
         if (($state['status'] ?? null) === 'degraded') {
+            if ($this->authMode() === 'v2' && $this->entitlements() === null) {
+                return false;
+            }
+
             $lastValidAt = (int) ($state['last_valid_at'] ?? 0);
             $graceSeconds = max(0, (int) ($this->config['grace_period_days'] ?? 0)) * 86400;
             return $lastValidAt > 0 && (time() - $lastValidAt) < $graceSeconds;
@@ -119,10 +183,66 @@ final class LicenseClientService
         return false;
     }
 
-    /** Contournement explicite (LICENSE_BYPASS=true dans .env) : plan payant sans limite, sans clé ni réseau. */
-    public function isBypassed(): bool
+    /** @return list<string>|null Null signifie qu'aucune liste ne restreint les bundles. */
+    public function allowedBundles(): ?array
     {
-        return (bool) ($this->config['bypass'] ?? false);
+        if (!$this->isPaidPlanActive()) {
+            return null;
+        }
+
+        $limits = $this->entitlements()['limits'] ?? [];
+        if (!is_array($limits) || !array_key_exists('bundles', $limits)) {
+            return null;
+        }
+
+        $value = $limits['bundles'];
+        if ($value === '*') {
+            return null;
+        }
+        if (is_string($value)) {
+            $value = explode(',', $value);
+        }
+        if (!is_array($value)) {
+            return [];
+        }
+
+        $bundles = array_values(array_unique(array_filter(
+            array_map(static fn(mixed $slug): string => is_scalar($slug) ? trim((string) $slug) : '', $value),
+            static fn(string $slug): bool => $slug !== '',
+        )));
+
+        return in_array('*', $bundles, true) ? null : $bundles;
+    }
+
+    /**
+     * Licence hors ligne : jeton JWT RS256 déposé dans storage/app/license.token, émis par LicenseManager pour CETTE
+     * instance. Aucun réseau. Renvoie son payload s'il est valide (signature, produit, instance, non expiré), sinon null
+     * (fichier absent, illisible, invalide ou expiré : on retombe sur le plan gratuit ou la licence en ligne).
+     */
+    public function offlineLicense(): ?array
+    {
+        $path = $this->offlineTokenPath ?? storage_path('app/license.token');
+        $token = is_file($path) ? @file_get_contents($path) : false;
+        if ($token === false || trim($token) === '') {
+            return null;
+        }
+
+        $payload = $this->tokenVerifier->verify(trim($token));
+        $productSlug = (string) ($this->config['product_slug'] ?? '');
+        $instanceId = $this->appSettings->get(self::SETTING_INSTANCE_ID);
+        if ($payload === null
+            || $productSlug === ''
+            || ($payload['product'] ?? null) !== $productSlug
+            || ($payload['aud'] ?? null) !== $productSlug
+            || $instanceId === null
+            || $instanceId === ''
+            || ($payload['instance_id'] ?? null) !== $instanceId
+            || !is_numeric($payload['exp'] ?? null)
+            || (int) $payload['exp'] <= time()) {
+            return null;
+        }
+
+        return $payload;
     }
 
     /** Active une clé de licence sur cette instance (POST /activate). */
@@ -146,6 +266,7 @@ final class LicenseClientService
             'instance_label' => (string) (env('APP_URL', '') ?: php_uname('n')),
         ]);
 
+        $result = $this->validateResult($result);
         $this->applyResult($result);
         return $result;
     }
@@ -154,7 +275,8 @@ final class LicenseClientService
     public function refresh(): ?array
     {
         $licenseKey = $this->licenseKey();
-        if ($licenseKey === null || !$this->isConfigured()) {
+        // Une licence hors ligne valide prime : aucun appel réseau, rien n'est écrasé.
+        if ($licenseKey === null || !$this->isConfigured() || $this->offlineLicense() !== null) {
             return null;
         }
 
@@ -163,6 +285,7 @@ final class LicenseClientService
             'instance_id' => $this->instanceId(),
         ]);
 
+        $result = $this->validateResult($result);
         $this->applyResult($result);
         return $result;
     }
@@ -185,10 +308,15 @@ final class LicenseClientService
     /** @return array{valid: bool, error?: string, status?: string, type?: string, expires_at?: ?string} */
     private function call(string $endpoint, array $payload): array
     {
-        $payload['api_key'] = $this->config['api_key'];
-        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        $url = $this->config['base_url'] . '/' . $endpoint;
+        $authMode = $this->authMode();
         $headers = ['Content-Type: application/json'];
+        if ($authMode === 'bearer') {
+            $headers[] = 'Authorization: Bearer ' . $this->config['api_key'];
+        } elseif ($authMode === 'legacy') {
+            $payload['api_key'] = $this->config['api_key'];
+        }
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $url = $this->endpointUrl($endpoint);
 
         $response = $this->transport !== null
             ? ($this->transport)($url, $headers, $body)
@@ -200,6 +328,26 @@ final class LicenseClientService
 
         $decoded = json_decode($response, true);
         return is_array($decoded) ? $decoded : ['valid' => false, 'error' => 'invalid_response'];
+    }
+
+    private function endpointUrl(string $endpoint): string
+    {
+        $baseUrl = rtrim((string) $this->config['base_url'], '/');
+        if ($this->authMode() === 'v2') {
+            $baseUrl .= '/' . rawurlencode((string) $this->config['product_slug']);
+        }
+
+        return $baseUrl . '/' . $endpoint;
+    }
+
+    private function authMode(): string
+    {
+        $mode = $this->config['auth_mode'] ?? 'legacy';
+        if (!in_array($mode, ['legacy', 'bearer', 'v2'], true)) {
+            throw new \UnexpectedValueException('Le mode d’authentification du serveur de licence est invalide.');
+        }
+
+        return $mode;
     }
 
     /** Traduit la réponse du serveur (ou son absence) en état local persisté. */
@@ -250,8 +398,9 @@ final class LicenseClientService
      */
     public function entitlements(): ?array
     {
-        if ($this->isBypassed()) {
-            return null;
+        $offline = $this->offlineLicense();
+        if ($offline !== null) {
+            return $offline;
         }
 
         $token = $this->state()['license_token'] ?? null;
@@ -259,7 +408,42 @@ final class LicenseClientService
             return null;
         }
 
-        return $this->tokenVerifier->verify($token);
+        return $this->verifiedEntitlement($token);
+    }
+
+    private function validateResult(array $result): array
+    {
+        if ($this->authMode() !== 'v2' || !($result['valid'] ?? false)) {
+            return $result;
+        }
+
+        $token = $result['license_token'] ?? null;
+        $entitlements = is_string($token) ? $this->verifiedEntitlement($token) : null;
+        if ($entitlements === null || !is_numeric($entitlements['exp'] ?? null) || (int) $entitlements['exp'] <= time()) {
+            return ['valid' => false, 'error' => 'invalid_license_token'];
+        }
+
+        return $result;
+    }
+
+    private function verifiedEntitlement(string $token): ?array
+    {
+        $entitlements = $this->tokenVerifier->verify($token);
+        if ($entitlements === null || $this->authMode() !== 'v2') {
+            return $entitlements;
+        }
+
+        $instanceId = $this->appSettings->get(self::SETTING_INSTANCE_ID);
+        $productSlug = (string) ($this->config['product_slug'] ?? '');
+        if ($instanceId === null
+            || $productSlug === ''
+            || ($entitlements['product'] ?? null) !== $productSlug
+            || ($entitlements['aud'] ?? null) !== $productSlug
+            || ($entitlements['instance_id'] ?? null) !== $instanceId) {
+            return null;
+        }
+
+        return $entitlements;
     }
 
     private function writeState(array $state): void

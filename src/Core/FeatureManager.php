@@ -8,7 +8,7 @@ final class FeatureManager
 {
     private array $enabledFeatures = [];
 
-    public function __construct(array $enabledFeatures = [])
+    public function __construct(array $enabledFeatures = [], private readonly ?array $allowedFeatures = null)
     {
         $this->enabledFeatures = $enabledFeatures;
     }
@@ -18,7 +18,12 @@ final class FeatureManager
      */
     public function isEnabled(string $feature): bool
     {
-        return in_array($feature, $this->enabledFeatures, true);
+        return in_array($feature, $this->enabledFeatures, true) && $this->isAllowed($feature);
+    }
+
+    public function isAllowed(string $feature): bool
+    {
+        return $this->allowedFeatures === null || in_array($feature, $this->allowedFeatures, true);
     }
 
     /**
@@ -26,6 +31,9 @@ final class FeatureManager
      */
     public function enable(string $feature): void
     {
+        if (!$this->isAllowed($feature)) {
+            throw new \DomainException("La licence active n'autorise pas le bundle [{$feature}].");
+        }
         if (!$this->isEnabled($feature)) {
             $this->enabledFeatures[] = $feature;
         }
@@ -36,6 +44,6 @@ final class FeatureManager
      */
     public function getEnabledFeatures(): array
     {
-        return $this->enabledFeatures;
+        return array_values(array_filter($this->enabledFeatures, fn(string $feature): bool => $this->isAllowed($feature)));
     }
 }

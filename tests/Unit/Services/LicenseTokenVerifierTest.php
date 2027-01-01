@@ -23,13 +23,7 @@ final class LicenseTokenVerifierTest extends TestCase
 
     private function sign(array $payload): string
     {
-        $privateKey = openssl_pkey_get_private(self::$keypair['private']);
-        $encode = static fn(string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
-
-        $encodedPayload = $encode(json_encode($payload, JSON_THROW_ON_ERROR));
-        openssl_sign($encodedPayload, $signature, $privateKey, OPENSSL_ALGO_SHA256);
-
-        return $encodedPayload . '.' . $encode($signature);
+        return TestSigningKeypair::jwt($payload, self::$keypair['private']);
     }
 
     public function testVerifyReturnsNullWithoutConfiguredPublicKey(): void
@@ -59,12 +53,35 @@ final class LicenseTokenVerifierTest extends TestCase
     public function testVerifyRejectsTamperedPayload(): void
     {
         $verifier = new LicenseTokenVerifier(self::$keypair['public']);
-        $token = $this->sign(['limits' => ['max_stores' => 1]]);
-        [$payload, $signature] = explode('.', $token, 2);
-
+        [$header, , $signature] = explode('.', $this->sign(['limits' => ['max_stores' => 1]]));
         $tamperedPayload = rtrim(strtr(base64_encode('{"limits":{"max_stores":9999}}'), '+/', '-_'), '=');
 
-        $this->assertNull($verifier->verify($tamperedPayload . '.' . $signature));
+        $this->assertNull($verifier->verify($header . '.' . $tamperedPayload . '.' . $signature));
+    }
+
+    public function testVerifyRejectsTamperedHeader(): void
+    {
+        $verifier = new LicenseTokenVerifier(self::$keypair['public']);
+        [, $payload, $signature] = explode('.', $this->sign(['a' => 1]));
+        $header = rtrim(strtr(base64_encode('{"typ":"JWT","alg":"RS256","kid":"other"}'), '+/', '-_'), '=');
+
+        $this->assertNull($verifier->verify($header . '.' . $payload . '.' . $signature));
+    }
+
+    public function testVerifyRejectsAlgNoneAndOtherAlgorithms(): void
+    {
+        $verifier = new LicenseTokenVerifier(self::$keypair['public']);
+
+        $this->assertNull($verifier->verify(TestSigningKeypair::jwt(['a' => 1], self::$keypair['private'], 'none')));
+        $this->assertNull($verifier->verify(TestSigningKeypair::jwt(['a' => 1], self::$keypair['private'], 'HS256')));
+    }
+
+    public function testVerifyRejectsTheLegacyTwoPartFormat(): void
+    {
+        $verifier = new LicenseTokenVerifier(self::$keypair['public']);
+        [, $payload, $signature] = explode('.', $this->sign(['a' => 1]));
+
+        $this->assertNull($verifier->verify($payload . '.' . $signature));
     }
 
     public function testVerifyRejectsMalformedToken(): void
