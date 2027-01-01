@@ -62,8 +62,8 @@ $config = [
     'api_key'              => $envOr('LICENSE_SERVER_API_KEY', $official['api_key']),
     'auth_mode'            => $authMode,
     'tier_catalog_enabled' => filter_var(env('LICENSE_SERVER_TIER_CATALOG_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-    'check_interval_hours' => (int) env('LICENSE_SERVER_CHECK_INTERVAL_HOURS', 24),
-    'grace_period_days'    => (int) env('LICENSE_SERVER_GRACE_PERIOD_DAYS', 14),
+    'check_interval_hours' => (int) env('LICENSE_SERVER_CHECK_INTERVAL_HOURS', 120), // contrôle réseau tous les 5 jours
+    'grace_period_days'    => (int) env('LICENSE_SERVER_GRACE_PERIOD_DAYS', 14), // modes legacy/bearer ; en v2 seul l'exp du jeton signé compte
     'public_key_pem'       => base64_decode($official['public_key_b64'], true) ?: null,
 ];
 

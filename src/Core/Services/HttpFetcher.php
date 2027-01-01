@@ -28,6 +28,10 @@ final class HttpFetcher
         return $this->getViaStreamWrapper($url, $headers, $timeoutSeconds);
     }
 
+    /**
+     * POST JSON. Le corps d'un refus 4xx est rendu (le serveur de licence y dit
+     * « révoquée », « clé inconnue »…) ; réseau, 429 et 5xx rendent null (transitoire).
+     */
     public function post(string $url, array $headers, string $jsonBody, int $timeoutSeconds = 10): ?string
     {
         if (function_exists('curl_init')) {
@@ -136,10 +140,15 @@ final class HttpFetcher
 
         if ($status >= 400) {
             Log::warning('http_fetcher_http_error', ['url' => $url, 'status' => $status]);
-            return null;
         }
 
-        return (string) $body;
+        return self::isTransientStatus($status) ? null : (string) $body;
+    }
+
+    /** Réponse à traiter comme une absence de réponse : 429 (limite) ou erreur serveur. */
+    public static function isTransientStatus(int $status): bool
+    {
+        return $status === 429 || $status >= 500;
     }
 
     private function postViaStreamWrapper(string $url, array $headers, string $jsonBody, int $timeoutSeconds): ?string
@@ -165,7 +174,19 @@ final class HttpFetcher
             return null;
         }
 
-        return $response;
+        // Dernière ligne de statut (après d'éventuelles redirections).
+        $status = 0;
+        // PHP 8.4+ : fonction dédiée ($http_response_header est déprécié en 8.5) ; 8.3 : variable locale.
+        $responseHeaders = function_exists('http_get_last_response_headers')
+            ? (http_get_last_response_headers() ?? [])
+            : (get_defined_vars()['http_response_header'] ?? []);
+        foreach ($responseHeaders as $line) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m) === 1) {
+                $status = (int) $m[1];
+            }
+        }
+
+        return self::isTransientStatus($status) ? null : $response;
     }
 
     private function downloadViaCurl(string $url, string $destination, array $headers, int $timeoutSeconds): bool
