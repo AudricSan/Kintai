@@ -77,16 +77,13 @@ final class ImageCompressionService
 
             $resized = imagescale($current, (int) round($width * self::RESIZE_FACTOR), (int) round($height * self::RESIZE_FACTOR));
             if ($current !== $source) {
-                imagedestroy($current);
             }
             $current = $resized;
             $quality = 85;
         }
 
         if ($current !== $source) {
-            imagedestroy($current);
         }
-        imagedestroy($source);
 
         $extension = $keepAlpha ? 'png' : 'jpg';
         $destPath = $destPathWithoutExt . '.' . $extension;
@@ -114,7 +111,6 @@ final class ImageCompressionService
         // imagerotate() tourne dans le sens antihoraire : on inverse le signe pour
         // que l'appelant raisonne en sens horaire, plus intuitif pour des boutons ⟲/⟳.
         $rotated = imagerotate($image, -$degrees, 0);
-        imagedestroy($image);
         if (!($rotated instanceof \GdImage)) {
             return false;
         }
@@ -131,7 +127,6 @@ final class ImageCompressionService
             'image/webp' => function_exists('imagewebp') ? imagewebp($rotated, $path, 85) : false,
             default      => false,
         };
-        imagedestroy($rotated);
 
         return $ok;
     }
@@ -176,7 +171,6 @@ final class ImageCompressionService
     {
         $rotated = imagerotate($image, $angle, 0);
         if ($rotated instanceof \GdImage) {
-            imagedestroy($image);
             return $rotated;
         }
         return $image;

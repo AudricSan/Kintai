@@ -47,19 +47,16 @@ final class AvatarImageOptimizer
         $keepAlpha = ($mime === 'image/png' && $this->pngHasAlpha($sourcePath)) || $mime === 'image/gif';
 
         $square = $this->cropToSquare($source);
-        imagedestroy($source);
 
         $side = imagesx($square);
         if ($side > self::TARGET_SIZE) {
             $resized = $this->resizeSquare($square, self::TARGET_SIZE);
-            imagedestroy($square);
             $square = $resized;
         }
 
         $extension = $keepAlpha ? 'png' : 'jpg';
         $destPath = $destPathWithoutExt . '.' . $extension;
         $this->encode($square, $destPath, $keepAlpha);
-        imagedestroy($square);
 
         return [
             'path'      => $destPath,
@@ -170,7 +167,6 @@ final class AvatarImageOptimizer
     {
         $rotated = imagerotate($image, $angle, 0);
         if ($rotated instanceof \GdImage) {
-            imagedestroy($image);
             return $rotated;
         }
         return $image;

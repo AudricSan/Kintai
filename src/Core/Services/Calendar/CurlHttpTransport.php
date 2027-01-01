@@ -29,7 +29,6 @@ final class CurlHttpTransport implements HttpTransportInterface
             }
             $response = curl_exec($ch);
             $status   = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
             return ['status' => $response === false ? 0 : $status, 'body' => $response === false ? '' : (string) $response];
         }
 

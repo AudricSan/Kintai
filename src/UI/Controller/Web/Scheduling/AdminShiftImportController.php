@@ -91,7 +91,6 @@ final class AdminShiftImportController
             ];
             $finfo = finfo_open(FILEINFO_MIME_TYPE);
             $mime = finfo_file($finfo, $file['tmp_name']);
-            finfo_close($finfo);
             if ($mime !== false && !in_array($mime, $allowedMimes, true)) {
                 return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
             }

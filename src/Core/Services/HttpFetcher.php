@@ -75,12 +75,10 @@ final class HttpFetcher
         $body = curl_exec($ch);
         if ($body === false) {
             $error = curl_error($ch);
-            curl_close($ch);
             Log::warning('http_fetcher_curl_failed', ['url' => $url, 'curl_error' => $error]);
             return null;
         }
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($status >= 400) {
             Log::warning('http_fetcher_http_error', ['url' => $url, 'status' => $status]);
@@ -131,12 +129,10 @@ final class HttpFetcher
         $body = curl_exec($ch);
         if ($body === false) {
             $error = curl_error($ch);
-            curl_close($ch);
             Log::warning('http_fetcher_curl_failed', ['url' => $url, 'curl_error' => $error]);
             return null;
         }
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($status >= 400) {
             Log::warning('http_fetcher_http_error', ['url' => $url, 'status' => $status]);
@@ -190,7 +186,6 @@ final class HttpFetcher
         ]);
         $ok = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
         fclose($out);
 
         if ($ok === false || $status >= 400) {
