@@ -6,7 +6,9 @@
  * Usage:
  *   php scripts/create-cron-token.php \
  *       --user-id=1 \
- *       [--job=backup|auto-validate]   (omit to allow any registered job) \
+ *       [--job=backup|auto-validate|backup-download]
+ *                                      (omit to allow any registered job, except backup-download,
+ *                                       which only accepts a token created for it) \
  *       [--name=Label] \
  *       [--expires-in=SECONDS]         (omit for a token that never expires)
  *
@@ -22,6 +24,7 @@ require BASE_PATH . '/vendor/autoload.php';
 require BASE_PATH . '/src/Core/helpers.php';
 
 use kintai\Core\Application;
+use kintai\Core\Cron\CronRunner;
 use kintai\Core\Repositories\CronTokenRepositoryInterface;
 use kintai\Core\Repositories\UserRepositoryInterface;
 
@@ -61,4 +64,9 @@ echo "Cron token created" . ($jobName !== '' ? " for job '{$jobName}'" : ' (any 
 echo "Token (store it now, it will not be shown again):\n";
 echo $rawToken . "\n";
 echo "\nExample usage:\n";
-echo "  curl \"https://your-site.example/cron/run/" . ($jobName !== '' ? $jobName : '{job}') . "?token={$rawToken}\"\n";
+if (in_array($jobName, CronRunner::TOKEN_BOUND_JOBS, true)) {
+    // Ces tâches refusent le jeton dans l'URL (CronRunner::run) : en-tête seulement.
+    echo "  curl -H \"Authorization: Bearer {$rawToken}\" \"https://your-site.example/cron/run/{$jobName}\"\n";
+} else {
+    echo "  curl \"https://your-site.example/cron/run/" . ($jobName !== '' ? $jobName : '{job}') . "?token={$rawToken}\"\n";
+}

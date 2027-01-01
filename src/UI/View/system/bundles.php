@@ -14,6 +14,7 @@ $activeCount      ??= 0;
 echo Flash::fromQuery('success', ['default' => __('save_success')])->render();
 echo Flash::fromQuery('error', [
     'bundle_quota_exceeded' => __('bundle_quota_exceeded', ['max' => $maxActiveBundles]),
+    'bundle_not_in_license_tier' => __('bundle_not_in_license_tier'),
 ])->render();
 ?>
 <div class="page-header">
@@ -44,7 +45,7 @@ echo Flash::fromQuery('error', [
                 <?php foreach ($bundles as $b): ?>
                     <label class="feature-card">
                         <input type="checkbox" name="bundle_<?= htmlspecialchars($b['key']) ?>" value="1"
-                               <?= $b['enabled'] ? 'checked' : '' ?> class="feature-card__input">
+                               <?= $b['enabled'] ? 'checked' : '' ?> <?= !$b['allowed'] ? 'disabled' : '' ?> class="feature-card__input">
                         <div class="feature-card__body">
                             <span class="feature-card__title">
                                 <?= htmlspecialchars($b['label']) ?>
@@ -60,6 +61,9 @@ echo Flash::fromQuery('error', [
                                 <?php endif; ?>
                             </span>
                             <span class="feature-card__desc"><?= htmlspecialchars($b['desc']) ?></span>
+                            <?php if (!$b['allowed']): ?>
+                                <span class="form-hint text-danger"><?= __('bundle_not_in_license_tier') ?></span>
+                            <?php endif; ?>
                             <?php if (!empty($b['incompatible'])): ?>
                                 <span class="form-hint text-danger"><?= htmlspecialchars(__('bundle_incompatible_not_loaded', ['reason' => $b['incompatible']])) ?></span>
                             <?php endif; ?>

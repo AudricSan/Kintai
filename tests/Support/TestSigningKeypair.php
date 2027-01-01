@@ -41,4 +41,15 @@ final class TestSigningKeypair
 
         return ['private' => $private, 'public' => $public];
     }
+
+    /** JWT tel que l'émet firebase/php-jwt (LicenseManager) : header.payload.signature, RS256 sur "header.payload". */
+    public static function jwt(array $payload, string $privatePem, string $alg = 'RS256'): string
+    {
+        $b64 = static fn(string $s): string => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+        $signingInput = $b64(json_encode(['typ' => 'JWT', 'alg' => $alg, 'kid' => 'test'], JSON_THROW_ON_ERROR))
+            . '.' . $b64(json_encode($payload, JSON_THROW_ON_ERROR));
+        openssl_sign($signingInput, $signature, openssl_pkey_get_private($privatePem), OPENSSL_ALGO_SHA256);
+
+        return $signingInput . '.' . ($alg === 'none' ? '' : $b64($signature));
+    }
 }

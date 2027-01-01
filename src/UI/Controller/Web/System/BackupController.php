@@ -59,6 +59,7 @@ final class BackupController
             'flash'   => $flash,
             'backup_auto_enabled' => $this->settings->backupAutoEnabled() ? '1' : '0',
             'backup_max_keep'     => $this->settings->backupMaxKeep(),
+            'backup_last_fetched_at' => $this->settings->get(\kintai\Core\Services\SystemNotificationService::BACKUP_FETCHED_KEY, ''),
         ], 'layout.app'));
     }
 

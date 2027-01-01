@@ -26,7 +26,7 @@ final class BundleServiceProvider extends ServiceProvider
                 continue;
             }
             if ($featureManager->isEnabled($slug)) {
-                $bundleManager->registerBundle($meta['class'], (string) $slug);
+                $bundleManager->registerBundle($meta['class'], (string) $slug, ($meta['installed'] ?? false) ? $meta['version'] : null);
             }
         }
     }

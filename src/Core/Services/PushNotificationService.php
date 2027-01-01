@@ -249,12 +249,10 @@ final class PushNotificationService
         $responseBody = curl_exec($ch);
         if ($responseBody === false) {
             $error = curl_error($ch);
-            curl_close($ch);
             Log::warning('push_curl_failed', ['url' => $url, 'curl_error' => $error]);
             return null;
         }
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         return ['status' => $status, 'body' => (string) $responseBody];
     }

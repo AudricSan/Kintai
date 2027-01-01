@@ -35,7 +35,13 @@ final class PlanLimitService
      */
     public function maxActiveBundles(): ?int
     {
-        return $this->limit('max_bundles', self::FREE_MAX_ACTIVE_BUNDLES);
+        $max = $this->limit('max_bundles', self::FREE_MAX_ACTIVE_BUNDLES);
+        $allowed = $this->license->allowedBundles();
+        if ($allowed === null) {
+            return $max;
+        }
+
+        return $max === null ? count($allowed) : min($max, count($allowed));
     }
 
     /** Nombre max de magasins, ou null si illimité. */

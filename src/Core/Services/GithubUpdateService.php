@@ -698,13 +698,11 @@ final class GithubUpdateService
         $body = curl_exec($ch);
         if ($body === false) {
             $error = curl_error($ch);
-            curl_close($ch);
             $this->lastError = 'Erreur curl : ' . $error;
             Log::warning('update_check_curl_failed', ['url' => $url, 'curl_error' => $error]);
             return null;
         }
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
 
         if ($status >= 400) {
             $this->lastError = "GitHub a répondu avec le statut HTTP {$status}.";
@@ -798,7 +796,6 @@ final class GithubUpdateService
         ]);
         $ok = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
         fclose($out);
 
         if ($ok === false || $status >= 400) {

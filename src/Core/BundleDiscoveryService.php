@@ -42,6 +42,7 @@ final class BundleDiscoveryService
     private readonly string $bundlesDir;
     private readonly InstalledBundleManifestStore $installedStore;
     private readonly string $installedBundlesDir;
+    private readonly BundleQuarantine $quarantine;
 
     public function __construct(
         ?string $bundlesDir = null,
@@ -49,14 +50,16 @@ final class BundleDiscoveryService
         ?string $installedBundlesDir = null,
         // Version du Core courante (config/app.php) ; injectable pour les tests.
         private readonly ?string $coreVersion = null,
+        ?BundleQuarantine $quarantine = null,
     ) {
         $this->bundlesDir = $bundlesDir ?? BASE_PATH . '/src/Bundles';
         $this->installedStore = $installedStore ?? new InstalledBundleManifestStore();
         $this->installedBundlesDir = $installedBundlesDir ?? storage_path('bundles');
+        $this->quarantine = $quarantine ?? new BundleQuarantine($this->installedBundlesDir . '/quarantine.json');
     }
 
     /**
-     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string}>
+     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string, installed?: bool}>
      *         Clé = slug retourné par Bundle::getName().
      */
     public function discover(): array
@@ -79,7 +82,7 @@ final class BundleDiscoveryService
     }
 
     /**
-     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string}>
+     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string, installed?: bool}>
      */
     private function discoverLegacy(): array
     {
@@ -129,7 +132,7 @@ final class BundleDiscoveryService
     }
 
     /**
-     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string}>
+     * @return array<string, array{class: class-string<ContractBundle>, label: string, description: string, version: string, incompatible: ?string, load_error?: string, installed?: bool}>
      */
     private function discoverInstalled(): array
     {
@@ -155,9 +158,27 @@ final class BundleDiscoveryService
                 continue;
             }
 
+            // Fatale PHP à un chargement précédent de cette version : listé avec la raison, sans charger la classe.
+            $quarantined = $this->quarantine->errorFor($slug, $version);
+            if ($quarantined !== null) {
+                $discovered[$slug] = [
+                    'class'        => $manifest->entryClass,
+                    'label'        => $manifest->name,
+                    'description'  => $manifest->description,
+                    'version'      => $version,
+                    'incompatible' => null,
+                    'load_error'   => __('bundle_quarantined', ['version' => $version, 'error' => $quarantined]),
+                    'installed'    => true,
+                ];
+                continue;
+            }
+
             try {
-                // class_exists() charge le fichier : une erreur de syntaxe y est levée.
-                if (!class_exists($manifest->entryClass) || !is_subclass_of($manifest->entryClass, ContractBundle::class)) {
+                // class_exists() charge le fichier : une erreur de syntaxe y est levée, et une fatale (méthode
+                // abstraite non implémentée…) met le bundle en quarantaine, voir BundleQuarantine.
+                $loadable = BundleQuarantine::track($slug, $version, static fn(): bool => class_exists($manifest->entryClass)
+                    && is_subclass_of($manifest->entryClass, ContractBundle::class));
+                if (!$loadable) {
                     continue;
                 }
                 /** @var ContractBundle $instance */
@@ -173,6 +194,7 @@ final class BundleDiscoveryService
                     // Bundle devenu incompatible (mise à jour du Core, contrat relevé) : listé pour que l'Owner le
                     // voie, jamais chargé (voir BundleServiceProvider). null = compatible.
                     'incompatible' => $manifest->incompatibilityReason($this->coreVersion()),
+                    'installed'    => true,
                 ];
             } catch (\Throwable $e) {
                 // Listé avec la raison, jamais chargé : l'Owner voit ce qui ne va pas et peut le désactiver.
@@ -185,6 +207,7 @@ final class BundleDiscoveryService
                     'version'      => $version,
                     'incompatible' => null,
                     'load_error'   => $error,
+                    'installed'    => true,
                 ];
             }
         }

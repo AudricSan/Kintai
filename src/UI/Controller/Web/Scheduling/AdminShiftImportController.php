@@ -54,61 +54,76 @@ final class AdminShiftImportController
         $storeId = (int) $request->post('store_id', 0);
         $this->assertStoreAccess($request, $storeId);
 
-        $file = $_FILES['excel_file'] ?? null;
-        if (!$file || $file['error'] !== UPLOAD_ERR_OK || empty($file['tmp_name'])) {
-            return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
+        $file        = $_FILES['excel_file'] ?? null;
+        $forcedMonth = null;
+        $reuseName   = (string) $request->post('backup_name', '');
+
+        if ($reuseName !== '' && (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE)) {
+            // « Recalculer » : on relit la copie déjà enregistrée, avec le mois choisi (pas de nouvel envoi).
+            $resolved    = self::resolveBackup($storeId, $reuseName);
+            $forcedMonth = (string) $request->post('target_month', '');
+            if ($resolved === null || preg_match(self::MONTH_PATTERN, $forcedMonth) !== 1) {
+                return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
+            }
+            [$filePath, $originalName] = $resolved;
+            $backupName = $reuseName;
+        } else {
+            if (!$file || $file['error'] !== UPLOAD_ERR_OK || empty($file['tmp_name'])) {
+                return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
+            }
+
+            if ($file['size'] > 20 * 1024 * 1024) {
+                return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
+            }
+
+            $allowedExtensions = ['xlsx', 'xls', 'xlsm', 'csv', 'ods'];
+            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+            if (!in_array($ext, $allowedExtensions, true)) {
+                return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
+            }
+
+            $allowedMimes = [
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/vnd.ms-excel',
+                'application/vnd.ms-excel.sheet.macroEnabled.12',
+                'text/csv',
+                'application/vnd.oasis.opendocument.spreadsheet',
+            ];
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime = finfo_file($finfo, $file['tmp_name']);
+            if ($mime !== false && !in_array($mime, $allowedMimes, true)) {
+                return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
+            }
+
+            $uploadDir = BASE_PATH . '/storage/uploads/' . $storeId . '/';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+
+            $originalName = $file['name'];
+            $baseOriginal = basename($file['name']);
+            $safeName     = preg_replace('/[\p{C}]/u', '', $baseOriginal);
+            $ext          = pathinfo($safeName, PATHINFO_EXTENSION);
+            $baseName     = $ext !== '' ? substr($safeName, 0, -(strlen($ext) + 1)) : $safeName;
+
+            // Heure comprise dans le nom : deux imports du même fichier le même jour s'écrasaient (audit n°8). Suffixe
+            // numéroté si deux envois tombent dans la même seconde.
+            $suffix     = $ext !== '' ? '.' . $ext : '';
+            $backupName = sprintf('Upload_%s-File(%s)%s', date('Y_m_d_His'), $baseName, $suffix);
+            for ($n = 2; file_exists($uploadDir . $backupName); $n++) {
+                $backupName = sprintf('Upload_%s-File(%s)-%d%s', date('Y_m_d_His'), $baseName, $n, $suffix);
+            }
+            $backupPath = $uploadDir . $backupName;
+
+            $filePath = move_uploaded_file($file['tmp_name'], $backupPath) ? $backupPath : $file['tmp_name'];
+            $this->pruneStoreUploads($uploadDir, 5);
         }
-
-        if ($file['size'] > 20 * 1024 * 1024) {
-            return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
-        }
-
-        $allowedExtensions = ['xlsx', 'xls', 'xlsm', 'csv', 'ods'];
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        if (!in_array($ext, $allowedExtensions, true)) {
-            return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
-        }
-
-        $allowedMimes = [
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'application/vnd.ms-excel',
-            'application/vnd.ms-excel.sheet.macroEnabled.12',
-            'text/csv',
-            'application/vnd.oasis.opendocument.spreadsheet',
-        ];
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = finfo_file($finfo, $file['tmp_name']);
-        finfo_close($finfo);
-        if ($mime !== false && !in_array($mime, $allowedMimes, true)) {
-            return Response::redirect($this->base() . '/admin/shifts/import?error=upload');
-        }
-
-        $uploadDir = BASE_PATH . '/storage/uploads/' . $storeId . '/';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
-
-        $originalName = basename($file['name']);
-        $safeName     = preg_replace('/[\p{C}]/u', '', $originalName);
-        $ext          = pathinfo($safeName, PATHINFO_EXTENSION);
-        $baseName     = $ext !== '' ? substr($safeName, 0, -(strlen($ext) + 1)) : $safeName;
-
-        // Heure comprise dans le nom : deux imports du même fichier le même jour s'écrasaient (audit n°8). Suffixe
-        // numéroté si deux envois tombent dans la même seconde.
-        $suffix     = $ext !== '' ? '.' . $ext : '';
-        $backupName = sprintf('Upload_%s-File(%s)%s', date('Y_m_d_His'), $baseName, $suffix);
-        for ($n = 2; file_exists($uploadDir . $backupName); $n++) {
-            $backupName = sprintf('Upload_%s-File(%s)-%d%s', date('Y_m_d_His'), $baseName, $n, $suffix);
-        }
-        $backupPath = $uploadDir . $backupName;
-
-        $filePath = move_uploaded_file($file['tmp_name'], $backupPath) ? $backupPath : $file['tmp_name'];
-        $this->pruneStoreUploads($uploadDir, 5);
 
         try {
             $settings = $this->stores->getImportSettings($storeId);
             $service  = new ExcelShiftImportService($settings);
-            $entries  = $service->parse($filePath, $file['name']);
+            $entries  = $service->parse($filePath, $originalName, $forcedMonth);
+            $target   = $service->getLastTarget();
         } catch (\Throwable) {
             return Response::redirect($this->base() . '/admin/shifts/import?error=parse');
         }
@@ -175,12 +190,36 @@ final class AdminShiftImportController
         $importMonths = array_unique(array_filter(array_map(fn($e) => substr($e['date'] ?? '', 0, 7), $entries)));
         $importMonth = count($importMonths) === 1 ? reset($importMonths) : '';
 
+        // Suppressions d'anciens shifts : même calcul que la confirmation (applyImport)
+        $scope    = $this->importScope($entries, $storeId);
+        $deletion = self::deletionRisk($this->obsoleteShiftsToDelete($storeId, $scope['covered']), $scope['months']);
+
+        // Dates suspectes : plusieurs mois, ou une date à plus de 62 jours d'aujourd'hui
+        $dateMonths = [];
+        $farDate    = false;
+        $today      = new \DateTimeImmutable('today');
+        foreach ($entries as $e) {
+            $d = (string) ($e['date'] ?? '');
+            if (self::normalized(['shift_date' => $d]) === null) { continue; }
+            $dateMonths[substr($d, 0, 7)] = ($dateMonths[substr($d, 0, 7)] ?? 0) + 1;
+            $farDate = $farDate || abs((int) $today->diff(new \DateTimeImmutable($d))->format('%r%a')) > 62;
+        }
+        ksort($dateMonths);
+
         return Response::html($this->view->render('scheduling.shifts-import-preview', [
             'title'        => 'Prévisualisation — Import shifts',
             'entries'      => $entries,
             'store_id'     => $storeId,
             'all_users'    => $storeMembers,
             'import_month' => $importMonth,
+            'target'       => $target,
+            'backup_name'  => $backupName,
+            'deletion'     => $deletion,
+            'date_months'  => $dateMonths,
+            'date_suspect' => count($dateMonths) > 1 || $farDate,
+            'far_dates'    => $farDate,
+            // Case « mois vérifié » : seulement si le mois est estimé avec un doute (recalculé à la confirmation)
+            'month_doubt'  => ($target['source'] ?? '') === 'estimated' && !empty($target['doubt']),
             // Modale de création rapide : sélecteur de rôle dynamique (table roles)
             'assignable_roles'      => $this->roleSync->assignableStoreRoles(),
             'default_store_role_id' => (int) ($this->roleSync->defaultStoreRole()['id'] ?? 0),
@@ -210,25 +249,18 @@ final class AdminShiftImportController
         $pauseDur    = (int) ($cfg['auto_pause_minutes']       ?? 30);
         $shiftTypes  = $this->shiftTypes->findActive($storeId);
         $wageCalc    = new ShiftWageCalculator();
-        $assignableIds = array_fill_keys(
-            array_map(static fn(array $user): int => (int) $user['id'], $this->activeStoreMembers($storeId)),
-            true
-        );
+        $scope        = $this->importScope($shifts, $storeId);
+        $coveredDates = $scope['covered'];
+        $validShifts  = $scope['valid'];
+        $skipped      = $scope['invalid_unskipped'];
 
-        $coveredDates = [];
-        $validShifts = [];
-        $skipped = 0;
-        foreach ($shifts as $s) {
-            $uid  = (int) ($s['user_id'] ?? 0);
-            $date = trim($s['date'] ?? '');
-            if ($uid <= 0 || !isset($assignableIds[$uid]) || self::normalized(['shift_date' => $date]) === null) {
-                if (($s['skip'] ?? '') !== '1') {
-                    $skipped++;
-                }
-                continue;
-            }
-            $coveredDates[$uid][$date] = true;
-            $validShifts[] = $s;
+        // Garde-fous avant toute écriture : suppressions risquées, mois estimé douteux
+        $obsolete = $this->obsoleteShiftsToDelete($storeId, $coveredDates);
+        if (self::deletionRisk($obsolete, $scope['months'])['risky'] && (string) $request->post('confirm_deletions', '') !== '1') {
+            return Response::redirect($this->base() . '/admin/shifts/import?error=deletions');
+        }
+        if ((string) $request->post('confirm_month', '') !== '1' && $this->monthNeedsConfirmation($request, $storeId)) {
+            return Response::redirect($this->base() . '/admin/shifts/import?error=month');
         }
 
         $count   = 0;
@@ -320,22 +352,9 @@ final class AdminShiftImportController
         }
 
         $obsoleteDeleted = 0;
-        if (!empty($coveredDates)) {
-            $allDates      = array_merge(...array_map('array_keys', $coveredDates));
-            $importMinDate = min($allDates);
-            $importMaxDate = max($allDates);
-
-            foreach ($coveredDates as $uid => $datesMap) {
-                foreach ($this->shifts->findByUser($uid) as $ex) {
-                    if ((int) ($ex['store_id'] ?? 0) !== $storeId) { continue; }
-                    $exDate = $ex['shift_date'] ?? '';
-                    if ($exDate < $importMinDate || $exDate > $importMaxDate) { continue; }
-                    if (!isset($datesMap[$exDate])) {
-                        $this->shifts->delete((int) $ex['id']);
-                        $obsoleteDeleted++;
-                    }
-                }
-            }
+        foreach ($obsolete as $ex) {
+            $this->shifts->delete((int) $ex['id']);
+            $obsoleteDeleted++;
         }
 
         $this->saveImportAliases($storeId, $validShifts);
@@ -348,6 +367,127 @@ final class AdminShiftImportController
             'deleted_obsolete' => $obsoleteDeleted,
         ], $storeId);
         return Response::redirect($this->base() . '/admin/shifts?success=imported&count=' . ($count + $updated));
+    }
+
+    private const MONTH_PATTERN = '/^\d{4}-(0[1-9]|1[0-2])$/';
+
+    /**
+     * Copie sauvegardée d'un magasin : chemin et nom d'origine du fichier, ou null si le nom est invalide
+     * (traversée de dossier comprise) ou si le fichier n'existe pas dans le dossier de CE magasin.
+     *
+     * @return array{0:string, 1:string}|null
+     */
+    private static function resolveBackup(int $storeId, string $name): ?array
+    {
+        if ($name !== basename($name)
+            || !preg_match('/^Upload_\d{4}_\d{2}_\d{2}_\d{6}-File\((.+)\)(?:-\d+)?\.(xlsx|xls|xlsm|csv|ods)$/iu', $name, $m)) {
+            return null;
+        }
+        $path = BASE_PATH . '/storage/uploads/' . $storeId . '/' . $name;
+        return is_file($path) ? [$path, $m[1] . '.' . $m[2]] : null;
+    }
+
+    /**
+     * Le mois importé demande-t-il une case de confirmation ? Recalculé ici, jamais lu dans un champ posté :
+     * sans doute si le nom du fichier donne le mois ou si le mois a été choisi via « Recalculer ».
+     */
+    private function monthNeedsConfirmation(Request $request, int $storeId): bool
+    {
+        if ((string) $request->post('month_source', '') === 'manual'
+            && preg_match(self::MONTH_PATTERN, (string) $request->post('target_month', '')) === 1) {
+            return false;
+        }
+        $resolved = self::resolveBackup($storeId, (string) $request->post('backup_name', ''));
+        if ($resolved === null) { return true; }
+        if (ExcelShiftImportService::monthFromFileName($resolved[1]) !== null) { return false; }
+        try {
+            $service = new ExcelShiftImportService($this->stores->getImportSettings($storeId));
+            $service->parse($resolved[0], $resolved[1]);
+            return (bool) ($service->getLastTarget()['doubt'] ?? true);
+        } catch (\Throwable) {
+            return true;
+        }
+    }
+
+    /**
+     * Lignes importables (employé membre du magasin, date valide), dates couvertes par employé et
+     * nombre d'entrées par mois. Partagé par l'aperçu et la confirmation.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array{covered: array<int, array<string, true>>, months: array<string, int>, valid: list<array<string, mixed>>, invalid_unskipped: int}
+     */
+    private function importScope(array $rows, int $storeId): array
+    {
+        $assignableIds = array_fill_keys(
+            array_map(static fn(array $user): int => (int) $user['id'], $this->activeStoreMembers($storeId)),
+            true
+        );
+        $covered = $months = $valid = [];
+        $invalid = 0;
+        foreach ($rows as $s) {
+            $uid  = (int) ($s['user_id'] ?? 0);
+            $date = trim($s['date'] ?? '');
+            if ($uid <= 0 || !isset($assignableIds[$uid]) || self::normalized(['shift_date' => $date]) === null) {
+                if (($s['skip'] ?? '') !== '1') { $invalid++; }
+                continue;
+            }
+            $covered[$uid][$date] = true;
+            $ym = substr($date, 0, 7);
+            $months[$ym] = ($months[$ym] ?? 0) + 1;
+            $valid[] = $s;
+        }
+        return ['covered' => $covered, 'months' => $months, 'valid' => $valid, 'invalid_unskipped' => $invalid];
+    }
+
+    /**
+     * Shifts du magasin à purger : pour chaque mois présent dans l'import, plage [première, dernière date]
+     * de ce mois ; un shift existant dans une de ces plages et non couvert pour son employé est obsolète.
+     * Une date saisie à tort dans un autre mois n'étend donc plus la purge à tout l'intervalle.
+     *
+     * @param array<int, array<string, true>> $covered employé => dates couvertes
+     * @return list<array<string, mixed>>
+     */
+    private function obsoleteShiftsToDelete(int $storeId, array $covered): array
+    {
+        $ranges = [];
+        foreach ($covered as $datesMap) {
+            foreach (array_keys($datesMap) as $d) {
+                $ym = substr((string) $d, 0, 7);
+                $ranges[$ym] = [min($ranges[$ym][0] ?? $d, $d), max($ranges[$ym][1] ?? $d, $d)];
+            }
+        }
+        $rows = [];
+        foreach ($covered as $uid => $datesMap) {
+            foreach ($this->shifts->findByUser((int) $uid) as $ex) {
+                if ((int) ($ex['store_id'] ?? 0) !== $storeId) { continue; }
+                $exDate = (string) ($ex['shift_date'] ?? '');
+                $range  = $ranges[substr($exDate, 0, 7)] ?? null;
+                if ($range === null || $exDate < $range[0] || $exDate > $range[1]) { continue; }
+                if (!isset($datesMap[$exDate])) { $rows[] = $ex; }
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * Risque : plus de 20 suppressions, ou suppressions hors du mois principal (le plus d'entrées importées).
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param array<string, int> $importMonths mois => entrées
+     * @return array{count:int, by_month: array<string,int>, risky:bool}
+     */
+    private static function deletionRisk(array $rows, array $importMonths): array
+    {
+        $byMonth = [];
+        foreach ($rows as $ex) {
+            $ym = substr((string) ($ex['shift_date'] ?? ''), 0, 7);
+            $byMonth[$ym] = ($byMonth[$ym] ?? 0) + 1;
+        }
+        ksort($byMonth);
+        arsort($importMonths);
+        $main  = (string) (array_key_first($importMonths) ?? '');
+        $other = array_diff_key($byMonth, [$main => 1]) !== [];
+        return ['count' => count($rows), 'by_month' => $byMonth, 'risky' => count($rows) > 20 || $other];
     }
 
     /**

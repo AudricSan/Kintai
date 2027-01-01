@@ -268,7 +268,7 @@ final class SetupWizard
                 continue;
             }
             $result['installed'][] = $slug;
-            if ($this->activation->activateIfRoom($slug) === BundleActivationService::QUOTA_FULL) {
+            if (in_array($this->activation->activateIfRoom($slug), [BundleActivationService::QUOTA_FULL, BundleActivationService::NOT_ALLOWED], true)) {
                 $result['inactive'][] = $slug;
             }
         }

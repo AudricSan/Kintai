@@ -78,6 +78,7 @@ final class NotificationTypeRegistry
             'bundle_update_available' => new NotificationType('bundle_update_available', '🧩', 'system', true, false, 'system'),
             'backup_failed' => new NotificationType('backup_failed', '⚠️', 'system', true, false, 'system'),
             'backup_stale' => new NotificationType('backup_stale', '💾', 'system', true, false, 'system'),
+            'backup_offsite_stale' => new NotificationType('backup_offsite_stale', '💾', 'system', true, false, 'system'),
             'channel_broken' => new NotificationType('channel_broken', '📡', 'system', true, false, 'system'),
             'license_quota' => new NotificationType('license_quota', '🔑', 'system', true, false, 'system'),
             // Notification de test de l'Owner (paramètres des notifications) : ne figure pas dans les préférences.

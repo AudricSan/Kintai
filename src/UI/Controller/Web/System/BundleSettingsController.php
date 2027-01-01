@@ -45,6 +45,7 @@ final class BundleSettingsController
                 'desc'     => $meta['description'],
                 'version'  => $meta['version'],
                 'enabled'  => $this->features->isEnabled($key),
+                'allowed'  => $this->features->isAllowed($key),
                 'official' => in_array($key, $official, true),
                 'incompatible' => $meta['incompatible'] ?? null,
                 'load_error' => $meta['load_error'] ?? $failures[$key] ?? null,
@@ -79,6 +80,10 @@ final class BundleSettingsController
             if ($request->post('bundle_' . $key)) {
                 $enabled[] = $key;
             }
+        }
+
+        if (array_filter($enabled, fn(string $slug): bool => !$this->features->isAllowed($slug)) !== []) {
+            return Response::redirect($this->base() . '/admin/bundles?error=bundle_not_in_license_tier');
         }
 
         // Au-dessus du quota, seul l'ajout est refusé : l'Owner peut toujours réduire, un bundle à la fois.

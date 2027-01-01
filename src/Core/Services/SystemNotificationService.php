@@ -24,6 +24,9 @@ final class SystemNotificationService
     /** Réglage où BackupJob mémorise la date du dernier échec de la sauvegarde planifiée (effacé au succès suivant). */
     public const BACKUP_FAILURE_KEY = 'backup_last_failure';
 
+    /** Réglage où BackupDownloadJob mémorise la date de la dernière récupération de sauvegarde par le PC de l'utilisateur. */
+    public const BACKUP_FETCHED_KEY = 'backup_last_fetched_at';
+
     /** Un identifiant stable par type (reference_id), pour le « lu » automatique et la résolution. */
     public const REFERENCE_IDS = [
         'core_update_available'   => 1,
@@ -33,6 +36,7 @@ final class SystemNotificationService
         'backup_stale'            => 5,
         'channel_broken'          => 6,
         'license_quota'           => 7,
+        'backup_offsite_stale'    => 8,
     ];
 
     /** Types qui demandent un appel réseau (GitHub, registries) : jamais lancés depuis une page. */

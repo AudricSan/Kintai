@@ -19,6 +19,9 @@ final class BundleManager
     /** @var array<string, string> classe => slug d'installation */
     private array $slugs = [];
 
+    /** @var array<string, string> classe => version installée (bundles installés uniquement) */
+    private array $versions = [];
+
     /** @var array<string, list<Route>> classe => routes ajoutées par le bundle */
     private array $routes = [];
 
@@ -30,14 +33,20 @@ final class BundleManager
     /**
      * Un bundle qui lève une erreur est écarté avec ses routes : il ne bloque ni le Core ni les autres bundles. La
      * raison est journalisée et affichée dans /admin/bundles (voir failures()).
+     *
+     * $installedVersion (bundle installé uniquement) permet de le mettre en quarantaine si son chargement provoque une
+     * erreur fatale, voir BundleQuarantine.
      */
-    public function registerBundle(string $bundleClass, ?string $slug = null): void
+    public function registerBundle(string $bundleClass, ?string $slug = null, ?string $installedVersion = null): void
     {
         if (isset($this->bundles[$bundleClass])) {
             return;
         }
 
         $this->slugs[$bundleClass] = $slug ?? $bundleClass;
+        if ($installedVersion !== null) {
+            $this->versions[$bundleClass] = $installedVersion;
+        }
         $this->guard($bundleClass, function () use ($bundleClass): void {
             $bundle = new $bundleClass($this->app);
             $bundle->register();
@@ -75,7 +84,7 @@ final class BundleManager
         $before = count($router->routes());
         $error  = null;
         try {
-            $step();
+            BundleQuarantine::track($this->slugs[$class] ?? $class, $this->versions[$class] ?? null, $step);
         } catch (\Throwable $e) {
             $error = $e;
         }

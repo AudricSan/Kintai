@@ -150,5 +150,5 @@ $installed = true;
 
 $state = $c->make(BundleActivationService::class)->activateIfRoom($slug);
 echo '[' . date('H:i:s') . "] $slug $version installed" . ($state === BundleActivationService::QUOTA_FULL
-    ? ", but not enabled: the plan's bundle limit is reached. Disable another bundle in /admin/bundles, or set LICENSE_BYPASS=true in .env for development."
+    ? ", but not enabled: the plan's bundle limit is reached. Disable another bundle in /admin/bundles, or install an offline license (storage/app/license.token)."
     : ' and enabled.') . "\n";

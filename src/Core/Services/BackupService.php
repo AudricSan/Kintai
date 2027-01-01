@@ -79,6 +79,17 @@ final class BackupService
         ];
     }
 
+    /** Chemin de la sauvegarde `backup_*.zip` la plus récente (les `code_*.zip` sont ignorés), ou null s'il n'y en a aucune. */
+    public function latest(): ?string
+    {
+        $files = glob($this->backupDir . '/backup_*.zip');
+        if ($files === false || $files === []) {
+            return null;
+        }
+        rsort($files);
+        return $files[0];
+    }
+
     public function enforceRetention(int $maxKeep): int
     {
         if ($maxKeep <= 0) {

@@ -176,6 +176,88 @@ final class CronRunnerTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
+    // run() — tâches réservées aux jetons dédiés (TOKEN_BOUND_JOBS)
+    // -------------------------------------------------------------------------
+
+    /** Exécute `backup-download` avec un jeton dont le job_name vaut $jobName ; null = jeton « toutes tâches ». */
+    private function runBackupDownloadWithTokenBoundTo(?string $jobName): Response
+    {
+        $this->cronTokens = $this->createStub(CronTokenRepositoryInterface::class);
+        $this->cronTokens->method('findByToken')->willReturn(['id' => 9, 'user_id' => 1, 'job_name' => $jobName, 'expires_at' => null]);
+        $job = $this->createStub(CronJobInterface::class);
+        $job->method('getName')->willReturn('backup-download');
+        $job->method('run')->willReturn(Response::json(['ok' => true]));
+        $runner = new CronRunner($this->cronTokens);
+        $runner->register($job);
+
+        return $runner->run('backup-download', $this->requestWithBearer('t'));
+    }
+
+    public function testBackupDownloadAcceptsATokenBoundToIt(): void
+    {
+        $this->assertSame(200, $this->runBackupDownloadWithTokenBoundTo('backup-download')->status());
+    }
+
+    public function testBackupDownloadRefusesAnAnyJobToken(): void
+    {
+        foreach ([null, ''] as $jobName) {
+            try {
+                $this->runBackupDownloadWithTokenBoundTo($jobName);
+                $this->fail('Un jeton « toutes tâches » ne doit pas passer.');
+            } catch (ForbiddenException $e) {
+                $this->assertStringContainsString('error_cron_token_job_required', $e->getMessage());
+            }
+        }
+    }
+
+    public function testBackupDownloadRefusesATokenInTheUrl(): void
+    {
+        $this->cronTokens = $this->createStub(CronTokenRepositoryInterface::class);
+        $this->cronTokens->method('findByToken')->willReturn(['id' => 9, 'user_id' => 1, 'job_name' => 'backup-download', 'expires_at' => null]);
+        $job = $this->createStub(CronJobInterface::class);
+        $job->method('getName')->willReturn('backup-download');
+        $runner = new CronRunner($this->cronTokens);
+        $runner->register($job);
+
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionMessage('error_cron_token_header_required');
+        $runner->run('backup-download', $this->requestWithQuery('t'));
+    }
+
+    public function testBackupDownloadRefusesATokenBoundToAnotherJob(): void
+    {
+        $this->expectException(ForbiddenException::class);
+        $this->runBackupDownloadWithTokenBoundTo('backup');
+    }
+
+    public function testOtherJobsStillAcceptAnAnyJobToken(): void
+    {
+        $this->cronTokens->method('findByToken')->willReturn(['id' => 1, 'user_id' => 1, 'job_name' => null, 'expires_at' => null]);
+        $this->sampleJob->method('run')->willReturn(Response::json(['ok' => true]));
+
+        $this->assertSame(200, $this->runner()->run('test-job', $this->requestWithBearer('t'))->status());
+    }
+
+    public function testRunLocalRefusesTokenBoundJobs(): void
+    {
+        $job = $this->createMock(CronJobInterface::class);
+        $job->method('getName')->willReturn('backup-download');
+        $job->expects($this->never())->method('run');
+        $runner = new CronRunner($this->cronTokens);
+        $runner->register($job);
+
+        $this->expectException(ForbiddenException::class);
+        $this->expectExceptionMessage('error_cron_http_only');
+        $runner->runLocal('backup-download', $this->makeCleanRequest());
+    }
+
+    public function testBackupDownloadIsACoreJob(): void
+    {
+        $this->assertContains('backup-download', CronRunner::CORE_JOBS);
+        $this->assertContains('backup-download', CronRunner::TOKEN_BOUND_JOBS);
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
