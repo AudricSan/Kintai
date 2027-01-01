@@ -27,6 +27,7 @@ final class LicenseClientService
         private readonly HttpFetcher $http = new HttpFetcher(),
         ?callable $transport = null,
         private readonly LicenseTokenVerifier $tokenVerifier = new LicenseTokenVerifier(null),
+        private readonly ?string $offlineTokenPath = null,
     ) {
         $this->transport = $transport;
     }
@@ -149,7 +150,7 @@ final class LicenseClientService
      */
     public function isPaidPlanActive(): bool
     {
-        if ($this->isBypassed()) {
+        if ($this->offlineLicense() !== null) {
             return true;
         }
 
@@ -213,10 +214,35 @@ final class LicenseClientService
         return in_array('*', $bundles, true) ? null : $bundles;
     }
 
-    /** Contournement explicite (LICENSE_BYPASS=true dans .env) : plan payant sans limite, sans clé ni réseau. */
-    public function isBypassed(): bool
+    /**
+     * Licence hors ligne : jeton JWT RS256 déposé dans storage/app/license.token, émis par LicenseManager pour CETTE
+     * instance. Aucun réseau. Renvoie son payload s'il est valide (signature, produit, instance, non expiré), sinon null
+     * (fichier absent, illisible, invalide ou expiré : on retombe sur le plan gratuit ou la licence en ligne).
+     */
+    public function offlineLicense(): ?array
     {
-        return (bool) ($this->config['bypass'] ?? false);
+        $path = $this->offlineTokenPath ?? storage_path('app/license.token');
+        $token = is_file($path) ? @file_get_contents($path) : false;
+        if ($token === false || trim($token) === '') {
+            return null;
+        }
+
+        $payload = $this->tokenVerifier->verify(trim($token));
+        $productSlug = (string) ($this->config['product_slug'] ?? '');
+        $instanceId = $this->appSettings->get(self::SETTING_INSTANCE_ID);
+        if ($payload === null
+            || $productSlug === ''
+            || ($payload['product'] ?? null) !== $productSlug
+            || ($payload['aud'] ?? null) !== $productSlug
+            || $instanceId === null
+            || $instanceId === ''
+            || ($payload['instance_id'] ?? null) !== $instanceId
+            || !is_numeric($payload['exp'] ?? null)
+            || (int) $payload['exp'] <= time()) {
+            return null;
+        }
+
+        return $payload;
     }
 
     /** Active une clé de licence sur cette instance (POST /activate). */
@@ -249,7 +275,8 @@ final class LicenseClientService
     public function refresh(): ?array
     {
         $licenseKey = $this->licenseKey();
-        if ($licenseKey === null || !$this->isConfigured()) {
+        // Une licence hors ligne valide prime : aucun appel réseau, rien n'est écrasé.
+        if ($licenseKey === null || !$this->isConfigured() || $this->offlineLicense() !== null) {
             return null;
         }
 
@@ -371,8 +398,9 @@ final class LicenseClientService
      */
     public function entitlements(): ?array
     {
-        if ($this->isBypassed()) {
-            return null;
+        $offline = $this->offlineLicense();
+        if ($offline !== null) {
+            return $offline;
         }
 
         $token = $this->state()['license_token'] ?? null;

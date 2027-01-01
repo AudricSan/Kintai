@@ -1805,6 +1805,7 @@
     "license_limits_title": "Plan limits",
     "license_missing_key": "Please enter a license key.",
     "license_none_registered": "No license registered on this instance.",
+    "license_offline": "Offline license",
     "license_plan_free": "Free",
     "license_plan_paid": "Paid",
     "license_plan_tier": "Plan tier",

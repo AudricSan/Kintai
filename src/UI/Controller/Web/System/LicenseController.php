@@ -49,6 +49,7 @@ final class LicenseController
             'licenseKey'       => $this->license->licenseKey(),
             'instanceId'       => $this->license->instanceId(),
             'state'            => $this->license->state(),
+            'offline'          => $this->license->offlineLicense(),
             'entitlements'     => $this->license->entitlements(),
             'tierCatalog'      => $this->license->availableTiers(),
             'isPaidActive'     => $this->license->isPaidPlanActive(),

@@ -1805,6 +1805,7 @@
     "license_limits_title": "プランの制限",
     "license_missing_key": "ライセンスキーを入力してください。",
     "license_none_registered": "このインスタンスに登録されたライセンスはありません。",
+    "license_offline": "オフラインライセンス",
     "license_plan_free": "無料",
     "license_plan_paid": "有料",
     "license_plan_tier": "プラン階層",

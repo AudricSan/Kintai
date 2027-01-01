@@ -18,20 +18,19 @@
  *   LICENSE_SERVER_URL=https://exemple.com/api/v2/products
  *   LICENSE_SERVER_PRODUCT_SLUG=kintai
  *   LICENSE_SERVER_AUTH_MODE=v2
- *   LICENSE_SERVER_PUBLIC_KEY_B64=... (cle RSA publique, voir ci-dessous)
  *
  * Une variable vide (comme dans .env.example) garde la valeur officielle.
  * L'ancienne clé API n'est requise que pour les modes `legacy` et `bearer`.
  * Aucun appel d'activation n'est fait tant qu'aucune clé de licence n'est saisie.
  *
- * `public_key_pem` verifie le license_token signe renvoye par activate/validate
- * (voir LicenseTokenVerifier) : c'est ce jeton, pas les champs plats de la
- * reponse, qui fait foi pour les limites (stores/employes/bundles) une fois
- * decode — un client self-hosted qui editerait sa base locale ne peut pas se
- * fabriquer un token valide sans la cle PRIVEE, qui ne quitte jamais le
- * serveur de licence. Valeur fournie par l'operateur du serveur de licence
- * (cote License Manager : scripts/generate-signing-key.php), a copier telle
- * quelle en base64 dans LICENSE_SERVER_PUBLIC_KEY_B64.
+ * `public_key_pem` verifie le jeton de licence signe (JWT RS256, voir
+ * LicenseTokenVerifier) renvoye par activate/validate ou lu dans
+ * storage/app/license.token (licence hors ligne). C'est ce jeton, pas les
+ * champs plats de la reponse, qui fait foi pour les limites. Cette cle est
+ * FIGEE : celle de $official ci-dessous, ni .env ni
+ * storage/license_server.local.php ne peuvent la remplacer — sinon un client
+ * pourrait se signer sa propre licence. La cle privee ne quitte jamais le PC
+ * de l'editeur (LicenseManager).
  */
 
 declare(strict_types=1);
@@ -53,7 +52,6 @@ if ($baseUrl === $official['url']) {
     $authMode = 'v2';
 }
 
-$publicKeyB64 = $envOr('LICENSE_SERVER_PUBLIC_KEY_B64', $official['public_key_b64']);
 if (!in_array($authMode, ['legacy', 'bearer', 'v2'], true)) {
     throw new UnexpectedValueException('LICENSE_SERVER_AUTH_MODE doit valoir legacy, bearer ou v2.');
 }
@@ -64,11 +62,9 @@ $config = [
     'api_key'              => $envOr('LICENSE_SERVER_API_KEY', $official['api_key']),
     'auth_mode'            => $authMode,
     'tier_catalog_enabled' => filter_var(env('LICENSE_SERVER_TIER_CATALOG_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-    // LICENSE_BYPASS=true : lève toutes les limites du plan gratuit sans clé de licence (développement, démonstration).
-    'bypass'               => filter_var(env('LICENSE_BYPASS', false), FILTER_VALIDATE_BOOLEAN),
     'check_interval_hours' => (int) env('LICENSE_SERVER_CHECK_INTERVAL_HOURS', 24),
     'grace_period_days'    => (int) env('LICENSE_SERVER_GRACE_PERIOD_DAYS', 14),
-    'public_key_pem'       => $publicKeyB64 !== '' ? (base64_decode($publicKeyB64, true) ?: null) : null,
+    'public_key_pem'       => base64_decode($official['public_key_b64'], true) ?: null,
 ];
 
 // Remplacement ignoré par Git, réservé au serveur web local pour ne jamais toucher au .env existant.
@@ -78,7 +74,8 @@ if (PHP_SAPI !== 'cli' && is_file($localConfigPath)) {
     if (!is_array($localConfig)) {
         throw new UnexpectedValueException('storage/license_server.local.php doit retourner un tableau.');
     }
-    $config = array_replace($config, $localConfig);
+    // La clé publique reste celle du serveur officiel, quoi que contienne le fichier local.
+    $config = array_replace($config, array_diff_key($localConfig, ['public_key_pem' => true]));
 }
 
 if (!in_array($config['auth_mode'] ?? null, ['legacy', 'bearer', 'v2'], true)) {

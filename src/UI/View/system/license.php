@@ -9,6 +9,7 @@ use kintai\UI\Components\Flash;
  * @var string|null $licenseKey
  * @var string      $instanceId
  * @var array|null  $state
+ * @var array|null  $offline
  * @var array|null  $entitlements
  * @var array|null  $tierCatalog
  * @var bool        $isPaidActive
@@ -52,6 +53,15 @@ ob_start();
         <?= Badge::make(__('license_status_degraded'))->warning()->render() ?>
     <?php endif; ?>
 </p>
+<?php if ($offline !== null): ?>
+    <p class="mb-sm"><?= Badge::make(__('license_offline'))->info()->render() ?></p>
+    <ul class="text-sm">
+        <?php if (!empty($offline['plan_tier'])): ?>
+            <li><?= __('license_plan_tier') ?> : <?= htmlspecialchars((string) $offline['plan_tier']) ?></li>
+        <?php endif; ?>
+        <li><?= __('license_expires_at') ?> : <?= htmlspecialchars(date('d/m/Y', (int) $offline['exp'])) ?></li>
+    </ul>
+<?php endif; ?>
 <?php if (!$isPaidActive): ?>
     <p class="text-muted text-sm">
         <?= __('license_free_plan_limits') ?>

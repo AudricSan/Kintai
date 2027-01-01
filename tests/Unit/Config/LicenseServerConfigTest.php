@@ -13,7 +13,7 @@ final class LicenseServerConfigTest extends TestCase
         'LICENSE_SERVER_URL',
         'LICENSE_SERVER_PRODUCT_SLUG',
         'LICENSE_SERVER_API_KEY',
-        'LICENSE_SERVER_PUBLIC_KEY_B64',
+        'LICENSE_SERVER_PUBLIC_KEY_B64', // ignorée : la clé publique est figée
         'LICENSE_SERVER_AUTH_MODE',
         'LICENSE_SERVER_TIER_CATALOG_ENABLED',
     ];
@@ -73,7 +73,20 @@ final class LicenseServerConfigTest extends TestCase
         $this->assertSame('lm_private', $config['api_key']);
         $this->assertSame('v2', $config['auth_mode']);
         $this->assertTrue($config['tier_catalog_enabled']);
-        $this->assertNotNull($config['public_key_pem'], 'clé publique non remplacée : la valeur officielle reste');
+    }
+
+    public function testThePublicKeyCannotBeReplacedThroughTheEnvironment(): void
+    {
+        $official = $this->config()['public_key_pem'];
+        $_ENV['LICENSE_SERVER_PUBLIC_KEY_B64'] = base64_encode('-----BEGIN PUBLIC KEY-----autre-----END PUBLIC KEY-----');
+
+        $this->assertStringContainsString('BEGIN PUBLIC KEY', (string) $official);
+        $this->assertSame($official, $this->config()['public_key_pem']);
+    }
+
+    public function testTheConfigHasNoBypassSwitch(): void
+    {
+        $this->assertArrayNotHasKey('bypass', $this->config());
     }
 
     public function testOldLegacySettingCannotBreakTheOfficialV2Endpoint(): void

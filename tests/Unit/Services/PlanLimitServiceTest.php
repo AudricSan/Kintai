@@ -156,11 +156,7 @@ final class PlanLimitServiceTest extends TestCase
 
     private function makeTieredService(array $limits): PlanLimitService
     {
-        $privateKey = openssl_pkey_get_private(self::$keypair['private']);
-        $encode = static fn(string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
-        $encodedPayload = $encode(json_encode(['limits' => $limits], JSON_THROW_ON_ERROR));
-        openssl_sign($encodedPayload, $signature, $privateKey, OPENSSL_ALGO_SHA256);
-        $token = $encodedPayload . '.' . $encode($signature);
+        $token = \kintai\Tests\Support\TestSigningKeypair::jwt(['limits' => $limits], self::$keypair['private']);
 
         $store = [];
         $appSettings = $this->createStub(AppSettingsRepositoryInterface::class);

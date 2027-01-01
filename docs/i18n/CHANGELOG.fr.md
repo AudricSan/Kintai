@@ -58,7 +58,6 @@ _Archive : tout ce qui a été publié par les releases alpha v0.3.5 à v0.3.16,
 
 ### Ajouté
 - Profil › Notifications : chaque utilisateur peut **désactiver les pop-ups de notification** (toasts affichés au lancement de l'application et à l'arrivée des notifications). La cloche continue de recevoir toutes les notifications ; seuls les pop-ups disparaissent. Enregistré par utilisateur dans `users.notif_toasts` (activé par défaut, nouvelle migration).
-- Licences : `LICENSE_BYPASS=true` dans `.env` lève les limites du plan gratuit (magasins, employés, bundles actifs) sans clé de licence ni appel réseau, pour le développement et les démonstrations. Désactivé par défaut.
 - Paramètres de l'Owner : **fuseau horaire de l'instance** (`/admin/owner-settings`). L'Owner choisit le fuseau horaire de toutes les heures de l'application (planning, pointeuse, rappels, synchronisation de calendrier, flux iCal) ; il est enregistré dans le fichier d'environnement sous `APP_TIMEZONE`, comme la langue de l'instance. Le fuseau saisi sur un magasin n'est pas utilisé par l'application.
 
 ### Corrigé
