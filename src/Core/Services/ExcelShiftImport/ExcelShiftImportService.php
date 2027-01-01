@@ -58,6 +58,8 @@ final class ExcelShiftImportService
     private BusinessQualifier  $qualifier;
     private StrictDeduplicator $deduplicator;
     private string             $sheetFilterPattern;
+    /** @var array{year:int, month:int, source:string, doubt:bool}|null mois utilisé par le dernier parse() */
+    private ?array             $lastTarget = null;
 
     public function __construct(array $settings = [])
     {
@@ -74,14 +76,88 @@ final class ExcelShiftImportService
     }
 
     /**
+     * source : filename | estimated | manual ; doubt : le mois estimé demande une vérification humaine.
+     *
+     * @return array{year:int, month:int, source:string, doubt:bool}|null
+     */
+    public function getLastTarget(): ?array
+    {
+        return $this->lastTarget;
+    }
+
+    /**
+     * Année et mois lus dans le nom du fichier : « 2027年1月 », ou « 202701 » (chiffres pleine largeur acceptés).
+     * Un nombre de 4 chiffres (« s-m2612 ») ne correspond pas.
+     *
+     * @return array{year:int, month:int}|null
+     */
+    public static function monthFromFileName(string $name): ?array
+    {
+        $name = mb_convert_kana($name, 'n');
+        if (preg_match('/(\d{4})年(\d{1,2})月/u', $name, $m)) {
+            return ['year' => (int) $m[1], 'month' => (int) $m[2]];
+        }
+        if (preg_match('/(?<!\d)(20\d{2})(0[1-9]|1[0-2])(?!\d)/', $name, $m)) {
+            return ['year' => (int) $m[1], 'month' => (int) $m[2]];
+        }
+        return null;
+    }
+
+    /**
+     * Doute sur un mois estimé : une cellule sans année exploitable, un mois ni cible ni voisin, ou une année
+     * différente de celle que la règle des mois voisins attribue (année corrigée).
+     *
+     * @param list<array{y: ?int, m: ?int, d: int}|null> $dates
+     */
+    public static function hasDoubt(array $dates, int $year, int $month): bool
+    {
+        $idx = $year * 12 + $month;
+        foreach ($dates as $d) {
+            if ($d === null || $d['y'] === null || $d['m'] === null) { return true; }
+            $delta = ($d['y'] * 12 + $d['m']) - $idx;
+            if ($delta < -1 || $delta > 1) { return true; }
+        }
+        return false;
+    }
+
+    /**
+     * Estime le mois cible : mois le plus fréquent des cellules, année qui le rapproche le plus d'aujourd'hui
+     * (à égalité, le futur). Sans date exploitable : mois prochain après le 15, sinon mois courant.
+     *
+     * @param array<int, int> $monthCounts mois (1-12) => occurrences
+     * @return array{year:int, month:int}
+     */
+    public static function estimateMonth(array $monthCounts, \DateTimeImmutable $now): array
+    {
+        $nowY = (int) $now->format('Y');
+        $nowM = (int) $now->format('n');
+        $nowIdx = $nowY * 12 + $nowM;
+        if ($monthCounts === []) {
+            $idx = $nowIdx - 1 + ((int) $now->format('j') > 15 ? 1 : 0);
+            return ['year' => intdiv($idx, 12), 'month' => $idx % 12 + 1];
+        }
+
+        // Pour chaque mois : l'année la plus proche d'aujourd'hui (à égalité, la plus tardive)
+        $best = null;
+        foreach ($monthCounts as $month => $count) {
+            foreach ([$nowY + 1, $nowY, $nowY - 1] as $y) {
+                $key = [-$count, abs($y * 12 + $month - $nowIdx)];
+                if ($best === null || $key < $best[0]) { $best = [$key, $y, (int) $month]; }
+            }
+        }
+        return ['year' => $best[1], 'month' => $best[2]];
+    }
+
+    /**
      * Analyse un fichier Excel et retourne les shifts détectés.
      *
      * @param string $filePath         Chemin temporaire du fichier uploadé
      * @param string $originalFileName Nom original (pour extraction année/mois)
+     * @param string|null $forcedMonth Mois choisi à la main (YYYY-MM) : prime sur le nom du fichier
      * @return array<array{date:string, staff_name:string, start_time:string, end_time:string, hours:float}>
      * @throws \RuntimeException
      */
-    public function parse(string $filePath, string $originalFileName = ''): array
+    public function parse(string $filePath, string $originalFileName = '', ?string $forcedMonth = null): array
     {
         if (!is_file($filePath)) {
             throw new \RuntimeException('Fichier Excel introuvable : ' . $filePath);
@@ -91,13 +167,6 @@ final class ExcelShiftImportService
             $spreadsheet = IOFactory::load($filePath);
         } catch (\Throwable $e) {
             throw new \RuntimeException('Impossible de lire le fichier Excel : ' . $e->getMessage(), 0, $e);
-        }
-
-        // Extraction année/mois depuis le nom de fichier (format : YYYY年MM月)
-        $targetYear = $targetMonth = null;
-        if (preg_match('/(\d{4})年(\d{1,2})月/', $originalFileName, $m)) {
-            $targetYear  = (int) $m[1];
-            $targetMonth = (int) $m[2];
         }
 
         // Filtrage des feuilles selon le pattern configuré
@@ -114,8 +183,24 @@ final class ExcelShiftImportService
             throw new \RuntimeException('Aucune feuille valide trouvée dans le fichier Excel.');
         }
 
+        // Mois cible : choix manuel, sinon nom du fichier, sinon estimation d'après les dates des cellules
+        $fromName = self::monthFromFileName($originalFileName);
+        if ($forcedMonth !== null && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $forcedMonth, $m)) {
+            $this->lastTarget = ['year' => (int) $m[1], 'month' => (int) $m[2], 'source' => 'manual', 'doubt' => false];
+        } elseif ($fromName !== null) {
+            $this->lastTarget = $fromName + ['source' => 'filename', 'doubt' => false];
+        } else {
+            $dates  = $this->visualDetector->collectDates($sheets);
+            $counts = [];
+            foreach ($dates as $d) {
+                if ($d !== null && $d['m'] !== null) { $counts[$d['m']] = ($counts[$d['m']] ?? 0) + 1; }
+            }
+            $est = self::estimateMonth($counts, new \DateTimeImmutable('now'));
+            $this->lastTarget = $est + ['source' => 'estimated', 'doubt' => self::hasDoubt($dates, $est['year'], $est['month'])];
+        }
+
         // Phase 1 — Détection visuelle
-        $segments = $this->visualDetector->detectSegments($sheets, $targetYear, $targetMonth);
+        $segments = $this->visualDetector->detectSegments($sheets, $this->lastTarget['year'], $this->lastTarget['month']);
 
         if (empty($segments)) {
             return [];

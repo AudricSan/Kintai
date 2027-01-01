@@ -10,6 +10,8 @@ echo Flash::fromQuery('error', [
     'upload' => __('upload_error'),
     'parse'  => __('parse_error'),
     'empty'  => __('empty_file_error'),
+    'deletions' => __('import_deletions_required_error'),
+    'month'  => __('import_month_required_error'),
 ])->render();
 ?>
 <div class="page-header">
