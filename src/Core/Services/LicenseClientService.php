@@ -17,6 +17,7 @@ final class LicenseClientService
     private const SETTING_LICENSE_KEY  = 'license_key';
     private const SETTING_INSTANCE_ID  = 'license_instance_id';
     private const SETTING_STATE        = 'license_state';
+    private const SETTING_CLAIM_NONCE  = 'license_claim_nonce';
 
     /** @var (callable(string, array, string): ?string)|null Transport injectable pour les tests, remplace HttpFetcher. */
     private $transport;
@@ -245,6 +246,80 @@ final class LicenseClientService
         }
 
         return $payload;
+    }
+
+    /** Nonce de récupération d'achat (64 hex) : créé à la demande, gardé jusqu'à la récupération de la licence. */
+    public function claimNonce(): string
+    {
+        $nonce = $this->pendingClaimNonce();
+        if ($nonce === null) {
+            $nonce = bin2hex(random_bytes(32));
+            $this->appSettings->set(self::SETTING_CLAIM_NONCE, $nonce);
+        }
+
+        return $nonce;
+    }
+
+    /** Le nonce existant, sans en créer un. */
+    public function pendingClaimNonce(): ?string
+    {
+        $nonce = $this->appSettings->get(self::SETTING_CLAIM_NONCE);
+        return $nonce !== null && $nonce !== '' ? $nonce : null;
+    }
+
+    public function clearClaimNonce(): void
+    {
+        $this->appSettings->set(self::SETTING_CLAIM_NONCE, '');
+    }
+
+    /**
+     * Lien de la boutique du serveur de licence (page /buy), avec l'instance et le nonce de récupération.
+     * Le serveur web est le base_url sans le suffixe /api/v2/products ; à défaut, scheme://host[:port].
+     */
+    public function shopUrl(?string $tierSlug = null): string
+    {
+        $baseUrl = rtrim((string) $this->config['base_url'], '/');
+        if (preg_match('#/api/v2/products$#', $baseUrl) === 1) {
+            $web = substr($baseUrl, 0, -strlen('/api/v2/products'));
+        } else {
+            $parts = parse_url($baseUrl);
+            $web = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        }
+
+        $query = ($tierSlug !== null && $tierSlug !== '' ? ['tier' => $tierSlug] : [])
+            + ['instance' => $this->instanceId(), 'claim' => $this->claimNonce()];
+
+        return $web . '/buy/' . rawurlencode((string) ($this->config['product_slug'] ?? '')) . '?' . http_build_query($query);
+    }
+
+    /**
+     * Récupère la clé d'une licence payée sur la boutique (POST /claim, v2 uniquement).
+     *
+     * @return array{license_key?: string, error?: string} error : claim_not_found (paiement pas encore reçu), server_unreachable…
+     */
+    public function claim(): array
+    {
+        if (!$this->isConfigured() || $this->authMode() !== 'v2') {
+            return ['error' => 'server_not_configured'];
+        }
+        $nonce = $this->pendingClaimNonce();
+        if ($nonce === null) {
+            return ['error' => 'claim_not_found'];
+        }
+
+        $headers = ['Content-Type: application/json'];
+        $body = json_encode(['instance_id' => $this->instanceId(), 'claim' => $nonce], JSON_THROW_ON_ERROR);
+        $url = $this->endpointUrl('claim');
+        $response = $this->transport !== null
+            ? ($this->transport)($url, $headers, $body)
+            : $this->http->post($url, $headers, $body, 10);
+
+        $decoded = $response === null ? null : json_decode($response, true);
+        if (is_array($decoded) && is_string($decoded['license_key'] ?? null) && $decoded['license_key'] !== '') {
+            return ['license_key' => $decoded['license_key']];
+        }
+
+        return ['error' => is_array($decoded) && ($decoded['error'] ?? null) === 'claim_not_found' ? 'claim_not_found' : 'server_unreachable'];
     }
 
     /** Active une clé de licence sur cette instance (POST /activate). */

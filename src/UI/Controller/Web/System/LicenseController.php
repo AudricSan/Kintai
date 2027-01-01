@@ -53,6 +53,8 @@ final class LicenseController
             'entitlements'     => $this->license->entitlements(),
             'tierCatalog'      => $this->license->availableTiers(),
             'isPaidActive'     => $this->license->isPaidPlanActive(),
+            'shopUrl'          => fn(?string $tier): string => $this->license->shopUrl($tier),
+            'hasClaim'         => fn(): bool => $this->license->pendingClaimNonce() !== null, // évalué après les liens, qui créent le nonce
             'maxStores'        => $this->planLimits->maxStores(),
             'currentStores'    => $this->planLimits->currentStoreCount(),
             'maxEmployees'     => $this->planLimits->maxEmployees(),
@@ -73,6 +75,32 @@ final class LicenseController
         $result = $this->license->activate($licenseKey);
 
         $this->auditLogger->log($request, 'license.activated', 'system', null, [
+            'valid' => (bool) ($result['valid'] ?? false),
+        ]);
+
+        if (!($result['valid'] ?? false)) {
+            return Response::redirect($this->base() . '/admin/license?error=' . urlencode((string) ($result['error'] ?? 'unknown')));
+        }
+
+        $this->installPendingBundles($request);
+
+        return Response::redirect($this->base() . '/admin/license?success=activated');
+    }
+
+    /** POST /admin/license/claim : récupère la licence payée sur la boutique puis l'active comme une clé saisie. */
+    public function claim(Request $request): Response
+    {
+        $claim = $this->license->claim();
+        if (!isset($claim['license_key'])) {
+            $error = ($claim['error'] ?? '') === 'claim_not_found' ? 'claim_pending' : (string) ($claim['error'] ?? 'unknown');
+            return Response::redirect($this->base() . '/admin/license?error=' . urlencode($error));
+        }
+
+        // La clé n'est livrée qu'une fois par le serveur : le nonce est donc consommé dès maintenant.
+        $result = $this->license->activate($claim['license_key']);
+        $this->license->clearClaimNonce();
+
+        $this->auditLogger->log($request, 'license.claimed', 'system', null, [
             'valid' => (bool) ($result['valid'] ?? false),
         ]);
 

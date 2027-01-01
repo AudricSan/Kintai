@@ -13,6 +13,8 @@ use kintai\UI\Components\Flash;
  * @var array|null  $entitlements
  * @var array|null  $tierCatalog
  * @var bool        $isPaidActive
+ * @var callable     $shopUrl      fn(?string $tierSlug): string
+ * @var callable     $hasClaim
  * @var int|null    $maxStores
  * @var int         $currentStores
  * @var int|null    $maxEmployees
@@ -32,6 +34,7 @@ echo Flash::fromQuery('error', [
     'server_not_configured' => __('license_server_not_configured'),
     'server_unreachable'    => __('license_server_unreachable'),
     'no_license'            => __('license_none_registered'),
+    'claim_pending'         => __('license_claim_pending'),
     // Erreur renvoyée par le serveur de licences : le texte exact est affiché plus bas (« dernière erreur »),
     // depuis l'état enregistré, jamais depuis l'URL.
     'default'               => __('error_generic'),
@@ -193,19 +196,32 @@ $activateCard = Card::make()->header(__('license_activate_title'))->body(ob_get_
         <?php elseif ($tierCatalog['tiers'] === []): ?>
             <p class="text-muted text-sm"><?= __('license_catalog_empty') ?></p>
         <?php else: ?>
-            <ul class="text-sm">
+            <div class="tier-bubbles">
                 <?php foreach ($tierCatalog['tiers'] as $tier): ?>
-                    <li>
-                        <strong><?= htmlspecialchars((string) ($tier['name'] ?? '')) ?></strong>
-                        <?php if (is_string($tier['formatted_price'] ?? null)): ?>
-                            — <?= htmlspecialchars($tier['formatted_price']) ?>
-                        <?php else: ?>
-                            — <?= __('license_catalog_price_unset') ?>
-                        <?php endif; ?>
+                    <?php
+                    $tierSlug = (string) ($tier['slug'] ?? '');
+                    $isCurrent = $isPaidActive && $tierSlug !== '' && ($entitlements['plan_tier'] ?? null) === $tierSlug;
+                    $href = !empty($tier['purchasable']) && $tierSlug !== '' ? $shopUrl($tierSlug) : null;
+                    $bubbleTag = $href !== null ? 'a' : 'div';
+                    $bubbleClass = 'tier-bubble' . ($isCurrent ? ' tier-bubble--current' : '') . ($href !== null ? ' tier-bubble--link' : '');
+                    $bubbleAttrs = $href !== null ? 'href="' . htmlspecialchars($href, ENT_QUOTES) . '" target="_blank" rel="noopener"' : '';
+                    ?>
+                    <<?= $bubbleTag ?> class="<?= $bubbleClass ?>" <?= $bubbleAttrs ?>>
+                        <strong class="tier-bubble__name">
+                            <?= htmlspecialchars((string) ($tier['name'] ?? '')) ?>
+                            <?php if ($isCurrent): ?><?= Badge::make(__('license_catalog_current'))->success()->xs()->render() ?><?php endif; ?>
+                        </strong>
+                        <span class="tier-bubble__price">
+                            <?= is_string($tier['formatted_price'] ?? null) ? htmlspecialchars($tier['formatted_price']) : __('license_catalog_price_unset') ?>
+                        </span>
                         <?php if (is_array($tier['limits'] ?? null) && $tier['limits'] !== []): ?>
-                            <ul>
+                            <ul class="tier-bubble__limits">
+                                <?php $shown = 0; ?>
                                 <?php foreach ($tier['limits'] as $key => $value): ?>
                                     <?php
+                                    if ($shown >= 3) {
+                                        break;
+                                    }
                                     $label = match ((string) $key) {
                                         'max_stores' => __('license_limit_stores_label'),
                                         'max_employees' => __('license_limit_employees_label'),
@@ -221,14 +237,23 @@ $activateCard = Card::make()->header(__('license_activate_title'))->body(ob_get_
                                     } else {
                                         continue;
                                     }
+                                    $shown++;
                                     ?>
                                     <li><?= htmlspecialchars($label) ?> : <?= htmlspecialchars($valueText) ?></li>
                                 <?php endforeach; ?>
                             </ul>
                         <?php endif; ?>
-                    </li>
+                    </<?= $bubbleTag ?>>
                 <?php endforeach; ?>
-            </ul>
+            </div>
+            <?php if (!$isPaidActive && $hasClaim()): ?>
+                <form method="POST" action="<?= route_url('admin.license.claim') ?>" class="tier-claim">
+                    <?= csrf_field() ?>
+                    <strong><?= __('license_claim_title') ?></strong>
+                    <span class="text-muted text-sm"><?= __('license_claim_hint') ?></span>
+                    <?= Button::make(__('license_claim_btn'))->sm()->outline()->submit()->disabled(!$configured)->render() ?>
+                </form>
+            <?php endif; ?>
         <?php endif; ?>
         <?php $tierCatalogCard = Card::make()->header(__('license_catalog_title'))->body(ob_get_clean())->attrs(['class' => 'settings-grid__full'])->render(); ?>
         <?= $tierCatalogCard ?>
