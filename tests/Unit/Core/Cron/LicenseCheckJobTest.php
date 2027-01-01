@@ -58,4 +58,20 @@ final class LicenseCheckJobTest extends TestCase
         $this->assertTrue($data['checked']);
         $this->assertTrue($data['valid']);
     }
+
+    public function testRunSkipsTheServerUntilTheCheckIntervalHasElapsed(): void
+    {
+        $this->store['license_key'] = 'KEY-1';
+        $this->store['license_state'] = json_encode(['status' => 'active', 'checked_at' => time() - 4 * 86400]);
+        $calls = 0;
+        $job = $this->makeJob(['check_interval_hours' => 120], function () use (&$calls): string {
+            $calls++;
+            return json_encode(['valid' => true]);
+        });
+
+        $data = json_decode($job->run(new Request())->body(), true);
+
+        $this->assertFalse($data['checked']);
+        $this->assertSame(0, $calls);
+    }
 }

@@ -130,16 +130,18 @@ final class LicenseClientService
         if ($checkedAt === 0) {
             return true;
         }
-        $intervalSeconds = max(1, (int) ($this->config['check_interval_hours'] ?? 24)) * 3600;
+        $intervalSeconds = max(1, (int) ($this->config['check_interval_hours'] ?? 120)) * 3600;
         return (time() - $checkedAt) >= $intervalSeconds;
     }
 
     /** Revalide auprès du serveur si le dernier contact est trop ancien — appelé au chargement de /admin/license pour ne pas dépendre uniquement du cron. No-op si aucune clé n'est enregistrée ou si l'état est encore frais. */
-    public function refreshIfStale(): void
+    public function refreshIfStale(): ?array
     {
         if ($this->licenseKey() !== null && $this->isStale()) {
-            $this->refresh();
+            return $this->refresh();
         }
+
+        return null;
     }
 
     /**
@@ -147,6 +149,8 @@ final class LicenseClientService
      * dernier contact serveur a confirmé la licence, ou si l'instance est
      * encore dans la période de grâce hors-ligne suivant la dernière
      * confirmation (serveur injoignable lors des tentatives suivantes).
+     * En v2, cette période est celle du jeton signé (7 jours maximum) :
+     * au-delà de son exp, plan gratuit, même si le serveur est injoignable.
      */
     public function isPaidPlanActive(): bool
     {
@@ -159,22 +163,20 @@ final class LicenseClientService
             return false;
         }
 
-        if (($state['status'] ?? null) === 'active') {
-            if ($this->authMode() === 'v2') {
-                $entitlements = $this->entitlements();
-                return $entitlements !== null
-                    && is_numeric($entitlements['exp'] ?? null)
-                    && (int) $entitlements['exp'] > time();
-            }
+        $status = $state['status'] ?? null;
 
+        if ($this->authMode() === 'v2' && in_array($status, ['active', 'degraded'], true)) {
+            $entitlements = $this->entitlements();
+            return $entitlements !== null
+                && is_numeric($entitlements['exp'] ?? null)
+                && (int) $entitlements['exp'] > time();
+        }
+
+        if ($status === 'active') {
             return true;
         }
 
-        if (($state['status'] ?? null) === 'degraded') {
-            if ($this->authMode() === 'v2' && $this->entitlements() === null) {
-                return false;
-            }
-
+        if ($status === 'degraded') {
             $lastValidAt = (int) ($state['last_valid_at'] ?? 0);
             $graceSeconds = max(0, (int) ($this->config['grace_period_days'] ?? 0)) * 86400;
             return $lastValidAt > 0 && (time() - $lastValidAt) < $graceSeconds;
